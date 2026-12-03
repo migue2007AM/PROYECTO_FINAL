@@ -86,6 +86,8 @@ BEGIN
                         next_state <= S_EXEC_STORE;
                     WHEN "1000" =>
                         next_state <= S_EXEC_JUMP;
+						  WHEN "1001" =>
+								next_state <= S_EXEC_JZ;
                     WHEN OTHERS =>
                         next_state <= S_EXEC_NOP;
                 END CASE;
@@ -124,6 +126,11 @@ BEGIN
                 pc_load <= '1';
                 next_state <= S_FETCH;
 
+				WHEN S_EXEC_JZ =>
+					 IF zero_reg = '1' THEN
+						 pc_load <= '1';
+					 END IF;
+					 next_state <= S_FETCH;
 
                 -- 3E. Sin operación (NOP)
             WHEN S_EXEC_NOP =>
