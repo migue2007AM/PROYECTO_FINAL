@@ -26,9 +26,9 @@ BEGIN
         IF rst_n = '0' THEN
             -- Valores precargados al hacer Reset para facilitar pruebas en simulación
             regs(0) <= x"00"; -- R0 = 0
-            regs(1) <= x"05"; -- R1 = 5
-            regs(2) <= x"03"; -- R2 = 3
-            regs(3) <= x"00"; -- R3 = 0 (puntero base para RAM y JUMP)
+            regs(1) <= x"01"; -- R1 = 5
+            regs(2) <= x"0C"; -- R2 = 3
+            regs(3) <= x"0E"; -- R3 = 0 (puntero base para RAM y JUMP)
         ELSIF rising_edge(clk) THEN
             IF reg_we = '1' THEN
                 regs(TO_INTEGER(UNSIGNED(sel_a))) <= data_in;
