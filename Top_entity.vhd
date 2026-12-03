@@ -245,5 +245,36 @@ BEGIN
     data_io_in <= ("00000" & sw_vent & sw_luz & sw_modo) WHEN addr_to_ram_io = x"0E" ELSE
                   data_ram_out;
 	
-	
+	PROCESS (clk_cpu, rst_n)
+    BEGIN
+        IF rst_n = '0' THEN
+            reg_actuadores <= "00";
+        ELSIF rising_edge(clk_cpu) THEN
+            IF ctrl_ram_we = '1' AND addr_to_ram_io = x"0F" THEN
+                reg_actuadores <= data_reg_a(2 DOWNTO 1);
+            END IF;
+        END IF;
+    END PROCESS;
+
+    U_ALU : ALU
+        PORT MAP (
+            A       => data_reg_a,
+            B       => data_reg_b,
+            ALU_Sel => ctrl_alu_sel,
+            Result  => data_alu_res,
+            Zero    => ctrl_alu_zero
+        );
+
+    data_wb_bank <= data_io_in WHEN ctrl_mux_reg_src = '1' ELSE
+                    data_alu_res;
+
+    -- Salidas físicas y depuración
+    out_luz       <= reg_actuadores(0);
+    out_vent      <= reg_actuadores(1);
+    debug_pc      <= addr_pc_to_rom;
+    debug_ir      <= bus_ir;
+    debug_alu_res <= data_alu_res;
+    debug_zero    <= ctrl_alu_zero;
+
+END structural;
 	
