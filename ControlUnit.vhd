@@ -12,6 +12,7 @@ ENTITY ControlUnit IS
         clk : IN STD_LOGIC; -- Reloj del sistema
         rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
         opcode : IN STD_LOGIC_VECTOR(3 DOWNTO 0); -- Bits [7:4] del IR
+		  zero_flag : IN STD_LOGIC;
         pc_inc : OUT STD_LOGIC; -- Incrementar PC
         pc_load : OUT STD_LOGIC; -- Cargar salto en PC
         ir_load : OUT STD_LOGIC; -- Capturar instrucción en IR
@@ -31,17 +32,23 @@ ARCHITECTURE behave OF ControlUnit IS
         S_EXEC_LOAD,
         S_EXEC_STORE,
         S_EXEC_JUMP,
+		  S_EXEC_JZ;
         S_EXEC_NOP
     );
     SIGNAL current_state, next_state : state_type;
+	 SIGNAL zero_reg :STD_LOGIC;
 BEGIN
     -- Registro de estado síncrono
     PROCESS (clk, rst_n)
     BEGIN
         IF rst_n = '0' THEN
             current_state <= S_FETCH;
+				zero_reg <= '0';
         ELSIF rising_edge(clk) THEN
             current_state <= next_state;
+				IF current_state = S_EXEC_ALU THEN
+					zero_reg <= zero_flag;
+				END IF;
         END IF;
     END PROCESS;
 
