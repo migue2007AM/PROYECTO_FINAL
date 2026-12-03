@@ -11,11 +11,110 @@ ENTITY Microcontrolador_8bit IS
     PORT (
         clk : IN STD_LOGIC;
         rst_n : IN STD_LOGIC;
-        -- Puertos de observación para simulación o LEDs de la Cyclone III
+        
+		  sw_modo : IN STD_LOGIC;
+		  sw_luz : IN STD_LOGIC;
+		  out_luz : OUT STD_LOGIC;
+		  out_vent : OUT STD_LOGIC;
+		  
+		  -- Puertos de observación para simulación o LEDs de la Cyclone III
         debug_pc : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
         debug_ir : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
         debug_alu_res : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
         debug_zero : OUT STD_LOGIC
     );
 END Microcontrolador_8bit;
--- ... TO-DO code ...
+
+architecture structural OF Microcontrolador_8bit IS
+	
+	COMPONENT divisor_frecuencia IS
+		GENERIC(
+				FININ : INTEGER := 50000000;
+				FOUT : INTEGER := 1
+				);
+				
+		PORT(
+				clk_in : IN STD_LOGIC;
+				reset : IN STD_LOGIC;
+				
+				clk_out : OUT STD_LOGIC;
+				);
+	END COMPONENT;
+	
+	COMPONENT ProgramCounter IS
+	   PORT(     
+			  clk : IN STD_LOGIC; -- Reloj del sistema
+			  rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
+           pc_inc : IN STD_LOGIC; -- '1' para incrementar (PC + 1)
+           pc_load : IN STD_LOGIC; -- '1' para cargar dirección de salto
+           data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dirección destino para JUMP
+           pc_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Dirección actual hacia la ROM
+			  );
+	END COMPONENT;
+	
+	COMPONENT ROM IS
+	   PORT(
+			  address : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dirección proveniente del PC
+           data_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Instrucción leída hacia el IR
+			  );
+	END COMPONENT;
+	
+	COMPONENT IR IS
+		PORT(
+			  clk : IN STD_LOGIC; -- Reloj del sistema
+			  rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
+			  load_en : IN STD_LOGIC; -- '1' para capturar data_in
+			  data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Entrada desde la ROM
+			  data_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Instrucción actual estable
+			  );
+	END COMPONENT;
+	
+	COMPONENT ControlUnit IS
+		PORT(
+				clk : IN STD_LOGIC; -- Reloj del sistema
+            rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
+			   opcode : IN STD_LOGIC_VECTOR(3 DOWNTO 0); -- Bits [7:4] del IR
+			   zero_flag : IN STD_LOGIC;
+			   pc_inc : OUT STD_LOGIC; -- Incrementar PC
+			   pc_load : OUT STD_LOGIC; -- Cargar salto en PC
+			   ir_load : OUT STD_LOGIC; -- Capturar instrucción en IR
+			   reg_we : OUT STD_LOGIC; -- Escribir en Banco de Registros
+			   ram_we : OUT STD_LOGIC; -- Escribir en Memoria RAM
+			   mux_reg_src : OUT STD_LOGIC; -- '0': ALU_Result, '1': RAM_Out
+			   alu_sel : OUT STD_LOGIC_VECTOR(2 DOWNTO 0) -- Operación de la ALU
+				);
+	END COMPONENT;
+	
+	COMPONENT BancoRegistros IS
+		PORT(
+			  clk : IN STD_LOGIC; -- Reloj del sistema
+           rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
+			  reg_we : IN STD_LOGIC; -- Habilitación de escritura
+           sel_a : IN STD_LOGIC_VECTOR(1 DOWNTO 0); -- Selector Registro A (Fuente/Destino)
+           sel_b : IN STD_LOGIC_VECTOR(1 DOWNTO 0); -- Selector Registro B (Fuente)
+           data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dato a escribir en Reg_A
+           reg_a_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Valor leído de Reg_A
+           reg_b_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Valor leído de Reg_B
+			  );
+	END COMPONENT;
+	
+	COMPONENT ALU IS
+		PORT(
+				A : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Operando A (Reg_A)
+			   B : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Operando B (Reg_B)
+			   ALU_Sel : IN STD_LOGIC_VECTOR(2 DOWNTO 0); -- Selector de operación
+			   Result : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Resultado de 8 bits
+			   Zero : OUT STD_LOGIC -- '1' si Result es 0x00
+				);
+   END COMPONENT;
+	
+	COMPONENT RAM IS
+		PORT(
+			  clk : IN STD_LOGIC; -- Reloj del sistema
+			  ram_we : IN STD_LOGIC; -- Habilitación de escritura (STORE)
+			  address : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dirección de memoria
+			  data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dato a escribir en RAM
+			  data_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Dato leído desde RAM
+			  );
+	END COMPONENT;
+	
