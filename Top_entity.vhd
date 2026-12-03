@@ -138,19 +138,46 @@ architecture structural OF Microcontrolador_8bit IS
 	SIGNAL addr_to_ram_io : STD_LOGIC_VECTOR(7 downto 0);
 	
 	-- Data Path
-	SIGNAL data_rom_to_cp : STD_LOGIC_VECTOR(7 downto 0),
-	SIGNAL data_ir_word : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_bank_to_cp : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_cp_to_pc : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_mem_to_alu_a : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_mem_to_alu_b : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_alu_to_mem : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_rom_to_ir : STD_LOGIC_VECTOR(7 downto 0);
+	--SIGNAL data_rom_to_cp : STD_LOGIC_VECTOR(7 downto 0);
+	--SIGNAL data_ir_word : STD_LOGIC_VECTOR(7 downto 0);
+	--SIGNAL data_bank_to_cp : STD_LOGIC_VECTOR(7 downto 0);
+	--SIGNAL data_cp_to_pc : STD_LOGIC_VECTOR(7 downto 0);
+	--SIGNAL data_mem_to_alu_a : STD_LOGIC_VECTOR(7 downto 0);
+	--SIGNAL data_mem_to_alu_b : STD_LOGIC_VECTOR(7 downto 0);
+	--SIGNAL data_alu_to_mem : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL bus_ir : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_reg_a : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_reg_b : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_alu_res : STD_LOGIC_VECTOR(7 downto 0);
 	SIGNAL data_ram_out : STD_LOGIC_VECTOR(7 downto 0);
 	SIGNAL data_io_in : STD_LOGIC_VECTOR(7 downto 0);
 	SIGNAL data_wb_to_bank : STD_LOGIC_VECTOR(7 downto 0);
 	
 	SIGNAL s_ram_we_real : STD_LOGIC;
 	SIGNAL reg_actuadores : STD_LOGIC_VECTOR(1 downto 0) := "00";
+	
+	
+BEGIN
+
+	s_rst_div <= NOT rst_n;
+	
+	U_DIV : divisor_frecuencia
+		GENERIC MAP(
+			FININ => F_CLK_HZ,
+			FOUT => F_CPU_HZ
+			)
+			
+		PORT MAP(
+			clk_in => clk,
+			reset => s_rst_div,
+			clk_out => clk_cpu
+			);
+			
+	addr_cp_to_reg_a <= bus_ir(3 DOWNTO 2);
+   addr_cp_to_reg_b <= bus_ir(1 DOWNTO 0);
+   addr_to_ram_io   <= data_reg_b;
+	
 	
 	
 	
