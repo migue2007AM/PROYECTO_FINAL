@@ -178,6 +178,72 @@ BEGIN
    addr_cp_to_reg_b <= bus_ir(1 DOWNTO 0);
    addr_to_ram_io   <= data_reg_b;
 	
+	U_PC : ProgramCounter
+        PORT MAP (
+            clk     => clk_cpu,
+            rst_n   => rst_n,
+            pc_inc  => ctrl_pc_inc,
+            pc_load => ctrl_pc_load,
+            data_in => data_reg_b,      -- Dirección de salto (JUMP / JZ)
+            pc_out  => addr_pc_to_rom   -- Address Path hacia ROM
+        );
+
+    U_ROM : MemoriaPrograma
+        PORT MAP (
+            address  => addr_pc_to_rom,
+            data_out => data_rom_to_ir
+        );
+
+    U_IR : Registro8Bit
+        PORT MAP (
+            clk      => clk_cpu,
+            rst_n    => rst_n,
+            load_en  => ctrl_ir_load,
+            data_in  => data_rom_to_ir,
+            data_out => bus_ir
+        );
+
+    U_CU : ControlUnit
+        PORT MAP (
+            clk         => clk_cpu,
+            rst_n       => rst_n,
+            opcode      => bus_ir(7 DOWNTO 4),
+            zero_flag   => ctrl_alu_zero,
+            pc_inc      => ctrl_pc_inc,
+            pc_load     => ctrl_pc_load,
+            ir_load     => ctrl_ir_load,
+            reg_we      => ctrl_reg_we,
+            ram_we      => ctrl_ram_we,
+            mux_reg_src => ctrl_mux_reg_src,
+            alu_sel     => ctrl_alu_sel
+        );
+
+    U_REGS : BancoRegistros
+        PORT MAP (
+            clk       => clk_cpu,
+            rst_n     => rst_n,
+            reg_we    => ctrl_reg_we,
+            sel_a     => addr_cp_to_reg_a, -- Address Path hacia Reg_A
+            sel_b     => addr_cp_to_reg_b, -- Address Path hacia Reg_B
+            data_in   => data_wb_bank,
+            reg_a_out => data_reg_a,
+            reg_b_out => data_reg_b
+        );
+
+    s_ram_we_real <= ctrl_ram_we WHEN addr_to_ram_io /= x"0F" ELSE '0';
+
+    U_RAM : MemoriaDatos
+        PORT MAP (
+            clk      => clk_cpu,
+            ram_we   => s_ram_we_real,
+            address  => addr_to_ram_io,   -- Address Path hacia RAM
+            data_in  => data_reg_a,
+            data_out => data_ram_out
+        );
+
+    -- Multiplexor de lectura en 0x0E (Switches físicos vs Memoria RAM)
+    data_io_in <= ("00000" & sw_vent & sw_luz & sw_modo) WHEN addr_to_ram_io = x"0E" ELSE
+                  data_ram_out;
 	
 	
 	
