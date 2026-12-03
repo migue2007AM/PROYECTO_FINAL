@@ -118,3 +118,39 @@ architecture structural OF Microcontrolador_8bit IS
 			  );
 	END COMPONENT;
 	
+	SIGNAL s_rst_div : STD_LOGIC;
+	SIGNAL clk_cpu : STD_LOGIC;
+	
+	-- Control Path
+	SIGNAL ctrl_pc_inc : STD_LOGIC;
+	SIGNAL ctrl_pc_load : STD_LOGIC;
+	SIGNAL ctrl_ir_load : STD_LOGIC;
+	SIGNAL ctrl_reg_we : STD_LOGIC;
+	SIGNAL ctrl_ram_we : STD_LOGIC;
+	SIGNAL ctrl_mux_reg_src : STD_LOGIC;
+	SIGNAL ctrl_alu_selec : STD_LOGIC_VECTOR(2 downto 0);
+	SIGNAL ctrl_alu_zero : STD_LOGIC;
+	
+	-- Address Path
+	SIGNAL addr_pc_to_rom : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL addr_cp_to_reg_a : STD_LOGIC_VECTOR(1 downto 0);
+	SIGNAL addr_cp_to_reg_b : STD_LOGIC_VECTOR(1 downto 0);
+	SIGNAL addr_to_ram_io : STD_LOGIC_VECTOR(7 downto 0);
+	
+	-- Data Path
+	SIGNAL data_rom_to_cp : STD_LOGIC_VECTOR(7 downto 0),
+	SIGNAL data_ir_word : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_bank_to_cp : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_cp_to_pc : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_mem_to_alu_a : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_mem_to_alu_b : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_alu_to_mem : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_ram_out : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_io_in : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_wb_to_bank : STD_LOGIC_VECTOR(7 downto 0);
+	
+	SIGNAL s_ram_we_real : STD_LOGIC;
+	SIGNAL reg_actuadores : STD_LOGIC_VECTOR(1 downto 0) := "00";
+	
+	
+	
