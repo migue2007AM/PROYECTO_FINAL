@@ -24,10 +24,10 @@ ENTITY Top_entity IS
 		  out_vent : OUT STD_LOGIC;
 		  
 		  -- Puertos de observación para simulación o LEDs de la Cyclone III
-        debug_pc : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
-        debug_ir : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
-        debug_alu_res : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
-        debug_zero : OUT STD_LOGIC
+        --debug_pc : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
+        --debug_ir : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
+        debug_alu_res : OUT STD_LOGIC_VECTOR(7 DOWNTO 0)
+        --debug_zero : OUT STD_LOGIC
     );
 END Top_entity;
 
@@ -158,7 +158,7 @@ architecture structural OF Top_entity IS
 	SIGNAL data_alu_res : STD_LOGIC_VECTOR(7 downto 0);
 	SIGNAL data_ram_out : STD_LOGIC_VECTOR(7 downto 0);
 	SIGNAL data_io_in : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_wb_to_bank : STD_LOGIC_VECTOR(7 downto 0);
+	--SIGNAL data_wb_to_bank : STD_LOGIC_VECTOR(7 downto 0);
 	
 	SIGNAL s_ram_we_real : STD_LOGIC;
 	SIGNAL reg_actuadores : STD_LOGIC_VECTOR(1 downto 0) := "00";
@@ -277,10 +277,10 @@ BEGIN
     -- Salidas físicas y depuración
     out_luz       <= reg_actuadores(0);
     out_vent      <= reg_actuadores(1);
-    debug_pc      <= addr_pc_to_rom;
-    debug_ir      <= data_ir_word;
+    --debug_pc      <= addr_pc_to_rom;
+    --debug_ir      <= data_ir_word;
     debug_alu_res <= data_alu_res;
-    debug_zero    <= ctrl_alu_zero;
+    --debug_zero    <= ctrl_alu_zero;
 
 END structural;
 	
