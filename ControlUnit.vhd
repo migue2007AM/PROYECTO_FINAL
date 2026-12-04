@@ -32,7 +32,7 @@ ARCHITECTURE behave OF ControlUnit IS
         S_EXEC_LOAD,
         S_EXEC_STORE,
         S_EXEC_JUMP,
-		  S_EXEC_JZ;
+		  S_EXEC_JZ,
         S_EXEC_NOP
     );
     SIGNAL current_state, next_state : state_type;

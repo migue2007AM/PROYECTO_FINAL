@@ -1,5 +1,5 @@
 -- ============================================================================
--- MÓDULO: Microcontrolador_8bit.vhd (TOP-LEVEL)
+-- MÓDULO: Top_entity.vhd (TOP-LEVEL)
 -- DESCRIPCIÓN: Entidad de alto nivel que integra el Datapath, Address Path
 --              y Control Path instanciando los 7 módulos del microcontrolador.
 -- ============================================================================
@@ -7,12 +7,18 @@ LIBRARY ieee;
 USE ieee.std_logic_1164.ALL;
 
 
-ENTITY Microcontrolador_8bit IS
+ENTITY Top_entity IS
+	 GENERIC(
+			F_CLK_HZ : INTEGER := 50000000;
+			F_CPU_HZ : INTEGER := 12
+			);
+
     PORT (
         clk : IN STD_LOGIC;
         rst_n : IN STD_LOGIC;
         
 		  sw_modo : IN STD_LOGIC;
+		  sw_vent : IN STD_LOGIC;
 		  sw_luz : IN STD_LOGIC;
 		  out_luz : OUT STD_LOGIC;
 		  out_vent : OUT STD_LOGIC;
@@ -23,9 +29,9 @@ ENTITY Microcontrolador_8bit IS
         debug_alu_res : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
         debug_zero : OUT STD_LOGIC
     );
-END Microcontrolador_8bit;
+END Top_entity;
 
-architecture structural OF Microcontrolador_8bit IS
+architecture structural OF Top_entity IS
 	
 	COMPONENT divisor_frecuencia IS
 		GENERIC(
@@ -37,7 +43,7 @@ architecture structural OF Microcontrolador_8bit IS
 				clk_in : IN STD_LOGIC;
 				reset : IN STD_LOGIC;
 				
-				clk_out : OUT STD_LOGIC;
+				clk_out : OUT STD_LOGIC
 				);
 	END COMPONENT;
 	
@@ -140,13 +146,13 @@ architecture structural OF Microcontrolador_8bit IS
 	-- Data Path
 	SIGNAL data_rom_to_ir : STD_LOGIC_VECTOR(7 downto 0);
 	--SIGNAL data_rom_to_cp : STD_LOGIC_VECTOR(7 downto 0);
-	--SIGNAL data_ir_word : STD_LOGIC_VECTOR(7 downto 0);
-	--SIGNAL data_bank_to_cp : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_ir_word : STD_LOGIC_VECTOR(7 downto 0);
+	SIGNAL data_wb_bank : STD_LOGIC_VECTOR(7 downto 0);
 	--SIGNAL data_cp_to_pc : STD_LOGIC_VECTOR(7 downto 0);
 	--SIGNAL data_mem_to_alu_a : STD_LOGIC_VECTOR(7 downto 0);
 	--SIGNAL data_mem_to_alu_b : STD_LOGIC_VECTOR(7 downto 0);
 	--SIGNAL data_alu_to_mem : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL bus_ir : STD_LOGIC_VECTOR(7 downto 0);
+	--SIGNAL bus_ir : STD_LOGIC_VECTOR(7 downto 0);
 	SIGNAL data_reg_a : STD_LOGIC_VECTOR(7 downto 0);
 	SIGNAL data_reg_b : STD_LOGIC_VECTOR(7 downto 0);
 	SIGNAL data_alu_res : STD_LOGIC_VECTOR(7 downto 0);
@@ -174,8 +180,8 @@ BEGIN
 			clk_out => clk_cpu
 			);
 			
-	addr_cp_to_reg_a <= bus_ir(3 DOWNTO 2);
-   addr_cp_to_reg_b <= bus_ir(1 DOWNTO 0);
+	addr_cp_to_reg_a <= data_ir_word(3 DOWNTO 2);
+   addr_cp_to_reg_b <= data_ir_word(1 DOWNTO 0);
    addr_to_ram_io   <= data_reg_b;
 	
 	U_PC : ProgramCounter
@@ -188,26 +194,26 @@ BEGIN
             pc_out  => addr_pc_to_rom   -- Address Path hacia ROM
         );
 
-    U_ROM : MemoriaPrograma
+    U_ROM : ROM
         PORT MAP (
             address  => addr_pc_to_rom,
             data_out => data_rom_to_ir
         );
 
-    U_IR : Registro8Bit
+    U_IR : IR
         PORT MAP (
             clk      => clk_cpu,
             rst_n    => rst_n,
             load_en  => ctrl_ir_load,
             data_in  => data_rom_to_ir,
-            data_out => bus_ir
+            data_out => data_ir_word
         );
 
     U_CU : ControlUnit
         PORT MAP (
             clk         => clk_cpu,
             rst_n       => rst_n,
-            opcode      => bus_ir(7 DOWNTO 4),
+            opcode      => data_ir_word(7 DOWNTO 4),
             zero_flag   => ctrl_alu_zero,
             pc_inc      => ctrl_pc_inc,
             pc_load     => ctrl_pc_load,
@@ -215,7 +221,7 @@ BEGIN
             reg_we      => ctrl_reg_we,
             ram_we      => ctrl_ram_we,
             mux_reg_src => ctrl_mux_reg_src,
-            alu_sel     => ctrl_alu_sel
+            alu_sel     => ctrl_alu_selec
         );
 
     U_REGS : BancoRegistros
@@ -232,7 +238,7 @@ BEGIN
 
     s_ram_we_real <= ctrl_ram_we WHEN addr_to_ram_io /= x"0F" ELSE '0';
 
-    U_RAM : MemoriaDatos
+    U_RAM : RAM
         PORT MAP (
             clk      => clk_cpu,
             ram_we   => s_ram_we_real,
@@ -260,7 +266,7 @@ BEGIN
         PORT MAP (
             A       => data_reg_a,
             B       => data_reg_b,
-            ALU_Sel => ctrl_alu_sel,
+            ALU_Sel => ctrl_alu_selec,
             Result  => data_alu_res,
             Zero    => ctrl_alu_zero
         );
@@ -272,7 +278,7 @@ BEGIN
     out_luz       <= reg_actuadores(0);
     out_vent      <= reg_actuadores(1);
     debug_pc      <= addr_pc_to_rom;
-    debug_ir      <= bus_ir;
+    debug_ir      <= data_ir_word;
     debug_alu_res <= data_alu_res;
     debug_zero    <= ctrl_alu_zero;
 

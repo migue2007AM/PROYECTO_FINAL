@@ -1,5 +1,5 @@
 -- ============================================================================
--- MÓDULO: MemoriaPrograma.vhd
+-- MÓDULO: ROM.vhd
 -- DESCRIPCIÓN: Memoria ROM de 16x8 bits (Arquitectura Harvard) con un programa
 --              de prueba precargado para verificar operaciones de ALU, RAM y saltos.
 -- ============================================================================
@@ -8,15 +8,15 @@ USE ieee.std_logic_1164.ALL;
 USE ieee.numeric_std.ALL;
 
 
-ENTITY MemoriaPrograma IS
+ENTITY ROM IS
     PORT (
         address : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dirección proveniente del PC
         data_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Instrucción leída hacia el IR
     );
-END MemoriaPrograma;
+END ROM;
 
 
-ARCHITECTURE behave OF MemoriaPrograma IS
+ARCHITECTURE behave OF ROM IS
     TYPE rom_array IS ARRAY (0 TO 15) OF STD_LOGIC_VECTOR(7 DOWNTO 0);
 
 
