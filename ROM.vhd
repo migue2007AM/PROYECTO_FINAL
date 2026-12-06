@@ -17,17 +17,21 @@ END ROM;
 
 
 ARCHITECTURE behave OF ROM IS
-    TYPE rom_array IS ARRAY (0 TO 15) OF STD_LOGIC_VECTOR(7 DOWNTO 0);
+    TYPE rom_array IS ARRAY (0 TO 15) OF STD_LOGIC_VECTOR(7 DOWNTO 0);   -- Define una matriz de datos de 16 celdas con datos de 8 bits
 
 
-    -- Formato de instrucción: [ OpCode (4b) | Reg_A (2b) | Reg_B (2b) ]
-    -- Registros al iniciar: R0=0, R1=5, R2=3, R3=0
+    -- Se toma como constante lo que se almacena en la ROM ya que como es de solo lectura no puede ser afectada en la logica del codigo
+	 -- Formato de instrucción: [ OpCode (4b) | Reg_A (2b) | Reg_B (2b) ]
+    -- Valores iniciales en Reset: R0=0x00, R1=0x01, R2=0x0C (12), R3=0x0E (14)
     CONSTANT ROM_CONTENT : rom_array := (
-        0  => "01100011", -- 0x16: ADD   R1, R2    -> R1 = R1 + R2 (5 + 3 = 8)
-        1  => "00110001", -- 0x54: INC   R1        -> R1 = R1 + 1  (8 + 1 = 9)
-        2  => "10010010", -- 0x77: STORE R1, [R3]  -> RAM[0] = 9   (usando R3=0)
+        
+		  -- BLOQUE 1: Se toma la deicision de si el sistema esta en modo automatico o manual	
+		  0  => "01100011", -- 0x63: LOAD  R0 , [R3] -> Lee el estado actual de los switches desde la posicion 14 de la ROM
+        1  => "00110001", -- 0x31: AND   R0, R1    -> Aisla el bit 0 del numero binario enviado ya que este es el que guarda el modo actual del sistema	
+        2  => "10010010", -- 0x92: JZ    [R2]      -> Si sw_modo = 0, salta a la direccion 12 (manual), sino sigue a la direccion 3 (automatico)
 		  
-        3  => "01100001", -- 0x63: LOAD  R0, [R3]  -> R0 = RAM[0]  (R0 = 9)
+		  -- BLOQUE 2: Modo automatico
+        3  => "01100001", -- 0x61: LOAD  R0, [R1]  -> R0 = RAM[0]  (R0 = 9)
         4  => "01010000", -- 0x22: SUB   R0, R2    -> R0 = R0 - R2 (9 - 3 = 6)
         5  => "01110001", -- 0x83: JUMP  [R3]      -> PC = R3 (Salta a dir 0x00)
 		  6  => "00010000",
