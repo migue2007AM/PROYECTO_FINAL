@@ -69,14 +69,18 @@ ARCHITECTURE structural OF Top_entity IS
 
     COMPONENT BancoRegistros IS
         PORT (
-            clk          : IN  STD_LOGIC;
-            rst_n        : IN  STD_LOGIC;
-            reg_we       : IN  STD_LOGIC;                    -- Habilita escritura en banco
-            reg_src      : IN  STD_LOGIC;                    -- '0' = Reg Switches, '1' = Reg ALU inmediato
-            data_in      : IN  STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dato multiplexado (Switches o ALU)
-            reg_sw_out   : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Hacia CU (switches)
-            reg_alu_out  : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Hacia CU (resultado inmediato ALU)
-            reg_addr_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0)  -- Address Path hacia RAM (0x00)
+            clk : IN STD_LOGIC; -- Reloj del sistema
+				rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
+				reg_we : IN STD_LOGIC; -- Habilitación de escritura
+				--reg_src : IN STD_LOGIC;
+				sel_a : IN STD_LOGIC_VECTOR(1 DOWNTO 0); -- Selector Registro A (Fuente/Destino)
+				sel_b : IN STD_LOGIC_VECTOR(1 DOWNTO 0); -- Selector Registro B (Fuente)
+				data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dato a escribir en Reg_A
+				--reg_sw_out : OUT STD_LOGIC_VECTOR(7 downto 0);
+				--reg_alu_out : OUT STD_LOGIC_VECTOR(7 downto 0);
+				--reg_addr_out : OUT STD_LOGIC_VECTOR(7 downto 0)
+				reg_a_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Valor leído de Reg_A
+				reg_b_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Valor leído de Reg_B
         );
     END COMPONENT;
 
@@ -136,19 +140,21 @@ ARCHITECTURE structural OF Top_entity IS
     -- A. ADDRESS PATH (Buses de direccionamiento hacia memorias y saltos)
     SIGNAL addr_pc_to_rom     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- PC -> ROM.address
     SIGNAL addr_pc_target     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- CU.pc_target -> PC.data_in (saltos)
+	 SIGNAL addr_reg_sel_a     : STD_LOGIC_VECTOR(1 downto 0) := "01";
+	 SIGNAL addr_reg_sel_b     : STD_LOGIC_VECTOR(1 downto 0) := "00";
     SIGNAL addr_reg_to_ram    : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros -> RAM.address (0x00)
 
     -- B. DATA PATH (Flujo de instrucciones, datos, resultados y salidas)
     SIGNAL data_rom_to_ir     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- ROM -> IR (instrucción de 8 bits)
     SIGNAL data_ir_to_cu      : STD_LOGIC_VECTOR(7 DOWNTO 0); -- IR -> CU (Control Path)
     SIGNAL data_sw_to_reg     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- Switches físicos -> MUX BancoRegs
-    SIGNAL data_mux_to_reg    : STD_LOGIC_VECTOR(7 DOWNTO 0); -- MUX (Switches o ALU) -> BancoRegs
-    SIGNAL data_reg_sw_to_cu  : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros (switches) -> CU
-    SIGNAL data_reg_alu_to_cu : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros (ALU inmediato) -> CU
+    SIGNAL data_reg_to_cu   : STD_LOGIC_VECTOR(7 DOWNTO 0); -- MUX (Switches o ALU) -> BancoRegs
+    --SIGNAL data_reg_sw_to_cu  : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros (switches) -> CU
+    --SIGNAL data_reg_alu_to_cu : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros (ALU inmediato) -> CU
     SIGNAL data_cu_to_alu     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- CU -> ALU (operandos de entrada)
     SIGNAL data_alu_res_led   : STD_LOGIC;                    -- Resultado LED desde ALU
     SIGNAL data_alu_res_vent  : STD_LOGIC;                    -- Resultado Ventilador desde ALU
-    SIGNAL data_alu_out       : STD_LOGIC_VECTOR(7 DOWNTO 0); -- Bus resultado completo de la ALU
+    --SIGNAL data_alu_out       : STD_LOGIC_VECTOR(7 DOWNTO 0); -- Bus resultado completo de la ALU
     SIGNAL data_alu_to_ram    : STD_LOGIC_VECTOR(7 DOWNTO 0); -- ALU -> RAM.data_in (Data Path)
     SIGNAL data_ram_to_cu     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- RAM.data_out -> CU
     SIGNAL data_cu_out_led    : STD_LOGIC;                    -- Dato final LED hacia flip-flop salida
