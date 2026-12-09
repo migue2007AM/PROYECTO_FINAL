@@ -27,18 +27,18 @@ ARCHITECTURE behave OF ROM IS
 		  
 		  -- BLOQUE 2: Modo Manual
         1  => "10001000", -- Ctrl = '10' | ALU = "0010" ()
-        2  => "10010010", -- Ctrl = '00' | ALU = "0000" (Regresa al PC)
+        2  => "00000000", -- Ctrl = '00' | ALU = "0000" (Regresa al PC)
 		  
 		  -- BLOQUE 2: Modo automatico
         3  => "11001101", -- Ctrl = '11' | ALU = "0011" (Enciende LEDs), ('01' 2s)
-        4  => "01010000", -- Ctrl = '11' | ALU = "0100" (Apaga LEDs), ('00' 1s)
-        5  => "01110001", -- Ctrl = '11' | ALU = "0101" (Enciende Ventilador), ('01' 2s)
-		  6  => "00010000", -- Ctrl = '11' | ALU = "0110" (Apaga Ventilador), ('00' 1s)
-		  7  => "01011100", -- Ctrl = '11' | ALU = "0111" (Ambos encendidos), ('10' 3s)
-		  8  => "01110011", -- Ctrl = '11' | ALU = "0100" (LED se apaga y queda el Ventilador encendido), ('01' 2s)
-		  9  => "00101101", -- Ctrl = '11' | ALU = "1000" (Todo apagado), ('01' 2s)
-		  10 => "00100000",
-		  11 => "10000000",
+        4  => "11010000", -- Ctrl = '11' | ALU = "0100" (Apaga LEDs), ('00' 1s)
+        5  => "11010101", -- Ctrl = '11' | ALU = "0101" (Enciende Ventilador), ('01' 2s)
+		  6  => "11011000", -- Ctrl = '11' | ALU = "0110" (Apaga Ventilador), ('00' 1s)
+		  7  => "11011110", -- Ctrl = '11' | ALU = "0111" (Ambos encendidos), ('10' 3s)
+		  8  => "11010001", -- Ctrl = '11' | ALU = "0100" (LED se apaga y queda el Ventilador encendido), ('01' 2s)
+		  9  => "11100001", -- Ctrl = '11' | ALU = "1000" (Todo apagado), ('01' 2s)
+		  10 => "00000000",
+		  --11 => "10000000",
 		  
 		  --12 => "01100011",
 		  --13 => "01011100",
