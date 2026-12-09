@@ -1,286 +1,290 @@
 -- ============================================================================
--- MÓDULO: Top_entity.vhd (TOP-LEVEL)
--- DESCRIPCIÓN: Entidad de alto nivel que integra el Datapath, Address Path
---              y Control Path instanciando los 7 módulos del microcontrolador.
+-- MÓDULO: Top_entity.vhd
+-- DESCRIPCIÓN: Integración estructural dividida en:
+--              1. Address Path (addr_*): PC->ROM, saltos CU->PC, Reg->RAM.
+--              2. Data Path (data_*): ROM->IR->CU, ALU->BancoRegs (inmediato)
+--                 y ALU->RAM (almacenamiento en memoria).
+--              3. Control Path y demás señales (ctrl_*, reloj, reset y salidas).
 -- ============================================================================
 LIBRARY ieee;
 USE ieee.std_logic_1164.ALL;
 
-
 ENTITY Top_entity IS
-	 GENERIC(
-			F_CLK_HZ : INTEGER := 50000000;
-			F_CPU_HZ : INTEGER := 12
-			);
-
+    GENERIC (
+        F_CLK_HZ : INTEGER := 50000000; -- Reloj físico de la FPGA (50 MHz)
+        F_CPU_HZ : INTEGER := 8         -- Reloj dividido (8 Hz -> 1s=8, 2s=16, 3s=24, 5s=40 ciclos)
+    );
     PORT (
-        clk : IN STD_LOGIC;
-        rst_n : IN STD_LOGIC;
-        
-		  sw_modo : IN STD_LOGIC;
-		  sw_vent : IN STD_LOGIC;
-		  sw_luz : IN STD_LOGIC;
-		  out_luz : OUT STD_LOGIC;
-		  out_vent : OUT STD_LOGIC;
-		  
-		  -- Puertos de observación para simulación o LEDs de la Cyclone III
-        --debug_pc : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
-        --debug_ir : OUT STD_LOGIC_VECTOR(7 DOWNTO 0);
-        debug_alu_res : OUT STD_LOGIC_VECTOR(7 DOWNTO 0)
-        --debug_zero : OUT STD_LOGIC
+        clk      : IN  STD_LOGIC; -- Pin de reloj de 50 MHz
+        rst_n    : IN  STD_LOGIC; -- Reset global activo en bajo ('0' = reinicia)
+        sw_modo  : IN  STD_LOGIC; -- Interruptor de modo ('0' = Manual, '1' = Automático)
+        sw_luz   : IN  STD_LOGIC; -- Interruptor manual de iluminación (LEDs)
+        sw_vent  : IN  STD_LOGIC; -- Interruptor manual de ventilación (MOSFET IRFZ44N)
+        out_luz  : OUT STD_LOGIC; -- Salida física hacia LEDs
+        out_vent : OUT STD_LOGIC  -- Salida física hacia Gate del MOSFET IRFZ44N
     );
 END Top_entity;
 
-architecture structural OF Top_entity IS
-	
-	COMPONENT divisor_frecuencia IS
-		GENERIC(
-				FININ : INTEGER := 50000000;
-				FOUT : INTEGER := 1
-				);
-				
-		PORT(
-				clk_in : IN STD_LOGIC;
-				reset : IN STD_LOGIC;
-				
-				clk_out : OUT STD_LOGIC
-				);
-	END COMPONENT;
-	
-	COMPONENT ProgramCounter IS
-	   PORT(     
-			  clk : IN STD_LOGIC; -- Reloj del sistema
-			  rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
-           pc_inc : IN STD_LOGIC; -- '1' para incrementar (PC + 1)
-           pc_load : IN STD_LOGIC; -- '1' para cargar dirección de salto
-           data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dirección destino para JUMP
-           pc_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Dirección actual hacia la ROM
-			  );
-	END COMPONENT;
-	
-	COMPONENT ROM IS
-	   PORT(
-			  address : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dirección proveniente del PC
-           data_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Instrucción leída hacia el IR
-			  );
-	END COMPONENT;
-	
-	COMPONENT IR IS
-		PORT(
-			  clk : IN STD_LOGIC; -- Reloj del sistema
-			  rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
-			  load_en : IN STD_LOGIC; -- '1' para capturar data_in
-			  data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Entrada desde la ROM
-			  data_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Instrucción actual estable
-			  );
-	END COMPONENT;
-	
-	COMPONENT ControlUnit IS
-		PORT(
-				clk : IN STD_LOGIC; -- Reloj del sistema
-            rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
-			   opcode : IN STD_LOGIC_VECTOR(3 DOWNTO 0); -- Bits [7:4] del IR
-			   zero_flag : IN STD_LOGIC;
-			   pc_inc : OUT STD_LOGIC; -- Incrementar PC
-			   pc_load : OUT STD_LOGIC; -- Cargar salto en PC
-			   ir_load : OUT STD_LOGIC; -- Capturar instrucción en IR
-			   reg_we : OUT STD_LOGIC; -- Escribir en Banco de Registros
-			   ram_we : OUT STD_LOGIC; -- Escribir en Memoria RAM
-			   mux_reg_src : OUT STD_LOGIC; -- '0': ALU_Result, '1': RAM_Out
-			   alu_sel : OUT STD_LOGIC_VECTOR(2 DOWNTO 0) -- Operación de la ALU
-				);
-	END COMPONENT;
-	
-	COMPONENT BancoRegistros IS
-		PORT(
-			  clk : IN STD_LOGIC; -- Reloj del sistema
-           rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
-			  reg_we : IN STD_LOGIC; -- Habilitación de escritura
-           sel_a : IN STD_LOGIC_VECTOR(1 DOWNTO 0); -- Selector Registro A (Fuente/Destino)
-           sel_b : IN STD_LOGIC_VECTOR(1 DOWNTO 0); -- Selector Registro B (Fuente)
-           data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dato a escribir en Reg_A
-           reg_a_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Valor leído de Reg_A
-           reg_b_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Valor leído de Reg_B
-			  );
-	END COMPONENT;
-	
-	COMPONENT ALU IS
-		PORT(
-				A : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Operando A (Reg_A)
-			   B : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Operando B (Reg_B)
-			   ALU_Sel : IN STD_LOGIC_VECTOR(2 DOWNTO 0); -- Selector de operación
-			   Result : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Resultado de 8 bits
-			   Zero : OUT STD_LOGIC -- '1' si Result es 0x00
-				);
-   END COMPONENT;
-	
-	COMPONENT RAM IS
-		PORT(
-			  clk : IN STD_LOGIC; -- Reloj del sistema
-			  ram_we : IN STD_LOGIC; -- Habilitación de escritura (STORE)
-			  address : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dirección de memoria
-			  data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dato a escribir en RAM
-			  data_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Dato leído desde RAM
-			  );
-	END COMPONENT;
-	
-	SIGNAL s_rst_div : STD_LOGIC;
-	SIGNAL clk_cpu : STD_LOGIC;
-	
-	-- Control Path
-	SIGNAL ctrl_pc_inc : STD_LOGIC;
-	SIGNAL ctrl_pc_load : STD_LOGIC;
-	SIGNAL ctrl_ir_load : STD_LOGIC;
-	SIGNAL ctrl_reg_we : STD_LOGIC;
-	SIGNAL ctrl_ram_we : STD_LOGIC;
-	SIGNAL ctrl_mux_reg_src : STD_LOGIC;
-	SIGNAL ctrl_alu_selec : STD_LOGIC_VECTOR(2 downto 0);
-	SIGNAL ctrl_alu_zero : STD_LOGIC;
-	
-	-- Address Path
-	SIGNAL addr_pc_to_rom : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL addr_cp_to_reg_a : STD_LOGIC_VECTOR(1 downto 0);
-	SIGNAL addr_cp_to_reg_b : STD_LOGIC_VECTOR(1 downto 0);
-	SIGNAL addr_to_ram_io : STD_LOGIC_VECTOR(7 downto 0);
-	
-	-- Data Path
-	SIGNAL data_rom_to_ir : STD_LOGIC_VECTOR(7 downto 0);
-	--SIGNAL data_rom_to_cp : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_ir_word : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_wb_bank : STD_LOGIC_VECTOR(7 downto 0);
-	--SIGNAL data_cp_to_pc : STD_LOGIC_VECTOR(7 downto 0);
-	--SIGNAL data_mem_to_alu_a : STD_LOGIC_VECTOR(7 downto 0);
-	--SIGNAL data_mem_to_alu_b : STD_LOGIC_VECTOR(7 downto 0);
-	--SIGNAL data_alu_to_mem : STD_LOGIC_VECTOR(7 downto 0);
-	--SIGNAL bus_ir : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_reg_a : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_reg_b : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_alu_res : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_ram_out : STD_LOGIC_VECTOR(7 downto 0);
-	SIGNAL data_io_in : STD_LOGIC_VECTOR(7 downto 0);
-	--SIGNAL data_wb_to_bank : STD_LOGIC_VECTOR(7 downto 0);
-	
-	SIGNAL s_ram_we_real : STD_LOGIC;
-	SIGNAL reg_actuadores : STD_LOGIC_VECTOR(1 downto 0) := "00";
-	
-	
-BEGIN
+ARCHITECTURE structural OF Top_entity IS
 
-	s_rst_div <= NOT rst_n;
-	
-	U_DIV : divisor_frecuencia
-		GENERIC MAP(
-			FININ => F_CLK_HZ,
-			FOUT => F_CPU_HZ
-			)
-			
-		PORT MAP(
-			clk_in => clk,
-			reset => s_rst_div,
-			clk_out => clk_cpu
-			);
-			
-	addr_cp_to_reg_a <= data_ir_word(3 DOWNTO 2);
-   addr_cp_to_reg_b <= data_ir_word(1 DOWNTO 0);
-   addr_to_ram_io   <= data_reg_b;
-	
-	U_PC : ProgramCounter
+    COMPONENT divisor_frecuencia IS
+        GENERIC (
+            FININ : INTEGER := 50000000; 		-- Frecuencia del oscilador de la FPGA (50 MHz)
+				FOUT  : INTEGER := 1         		-- Frecuencia deseada para el conteo (1 Hz)
+        );
+        PORT (
+            clk_in  : IN STD_LOGIC;      		-- Entra el reloj rápido de 50 MHz de la FPGA
+				reset   : IN STD_LOGIC;      		-- Reset del reloj, si se activa se vuelve a 0 el sistema
+				clk_out : OUT STD_LOGIC      		-- Sale la señal dividida de 1 Hz
+        );
+    END COMPONENT;
+
+    COMPONENT ProgramCounter IS
+        PORT (
+            clk : IN STD_LOGIC; -- Reloj del sistema
+				rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
+				pc_inc : IN STD_LOGIC; -- '1' para incrementar (PC + 1)
+				pc_load : IN STD_LOGIC; -- '1' para cargar dirección de salto
+				data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dirección destino para JUMP
+				pc_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Dirección actual hacia la ROM
+        );
+    END COMPONENT;
+
+    COMPONENT ROM IS
+        PORT (
+            address : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dirección proveniente del PC
+				data_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Instrucción leída hacia el IR
+        );
+    END COMPONENT;
+
+    COMPONENT IR IS
+        PORT (
+            clk : IN STD_LOGIC; -- Reloj del sistema
+				rst_n : IN STD_LOGIC; -- Reset asíncrono (activo bajo)
+				ir_load : IN STD_LOGIC; -- '1' para capturar data_in
+				data_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Entrada desde la ROM
+				ir_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0) -- Instrucción actual estable
+        );
+    END COMPONENT;
+
+    COMPONENT BancoRegistros IS
+        PORT (
+            clk          : IN  STD_LOGIC;
+            rst_n        : IN  STD_LOGIC;
+            reg_we       : IN  STD_LOGIC;                    -- Habilita escritura en banco
+            reg_src      : IN  STD_LOGIC;                    -- '0' = Reg Switches, '1' = Reg ALU inmediato
+            data_in      : IN  STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dato multiplexado (Switches o ALU)
+            reg_sw_out   : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Hacia CU (switches)
+            reg_alu_out  : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Hacia CU (resultado inmediato ALU)
+            reg_addr_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0)  -- Address Path hacia RAM (0x00)
+        );
+    END COMPONENT;
+
+    COMPONENT ControlUnit IS
+        PORT (
+            clk 		  : IN STD_LOGIC;                     -- Reloj del sistema
+				rst_n 		  : IN STD_LOGIC;                     -- Reset asíncrono (activo bajo)
+				ir_in 		  : IN STD_LOGIC_VECTOR(7 downto 0);  -- Instruccion desde IR
+				reg_sw_in   : IN STD_LOGIC_VECTOR(7 downto 0);  -- Switches desde BancoRegistros
+				ram_data_in : IN STD_LOGIC_VECTOR(7 downto 0);  -- Resultado desde la RAM
+				--opcode : IN STD_LOGIC_VECTOR(3 DOWNTO 0); -- Bits [7:4] del IR
+				--zero_flag : IN STD_LOGIC;
+				-- Control hacia PC
+				pc_inc      : OUT STD_LOGIC;                    -- '1' = Incrementar PC (avanza instruccion)
+				pc_load     : OUT STD_LOGIC;                    -- '1' = Cargar salto en PC
+				pc_target   : OUT STD_LOGIC_VECTOR(7 downto 0); -- Direccion donde debe saltar el conteo de PC
+				-- Control hacia IR y BancoRegistros
+				ir_load     : OUT STD_LOGIC;                    -- Capturar instrucción en IR desde ROM
+				reg_we_sw   : OUT STD_LOGIC;                    -- Escribir o muestrea los switches fisicos en Banco de Registros
+				-- Bus Dato/Dir hacia la ALU
+				cu_dato_alu : OUT STD_LOGIC_VECTOR(7 downto 0); -- Aqui se guarda y se le hace el envio a la ALU de los datos previos del anterior proceso, esto suministrado por la RAM
+				alu_sel     : OUT STD_LOGIC_VECTOR(3 downto 0); -- Codigo de 4 bits que elige la operacion de la ALU
+				-- Control hacia RAM y salidas
+				ram_we      : OUT STD_LOGIC;                    -- Habilitador de escritura en RAM
+				--ram_addr    : OUT STD_LOGIC_VECTOR(7 downto 0);
+				salidas_en  : OUT STD_LOGIC;                    -- '1' : Actualiz la salida (LED/Vent)
+				cu_out_led  : OUT STD_LOGIC;                    -- Valor del LED tomado desde la RAM
+				cu_out_vent : OUT STD_LOGIC                     -- Valor del Ventilador tomado desde la RAM
+				--mux_reg_src : OUT STD_LOGIC; -- '0': ALU_Result, '1': RAM_Out
+        );
+    END COMPONENT;
+
+    COMPONENT ALU IS
+        PORT (
+            dato_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dato/dir desde CU [0]: sw_modo | [1]: sw_luz | [2]: sw_vent | [3]: led_previo | [4]: vent_previo 
+				--B : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Operando B (Reg_B)
+				ALU_Sel : IN STD_LOGIC_VECTOR(3 DOWNTO 0); -- Selector de operación
+				res_led : OUT STD_LOGIC;
+				res_vent : OUT STD_LOGIC;
+				Zero : OUT STD_LOGIC
+				--Result : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Resultado de 8 bits
+				--Zero : OUT STD_LOGIC -- '1' si Result es 0x00
+        );
+    END COMPONENT;
+
+    COMPONENT RAM IS
+        PORT (
+            clk      : IN STD_LOGIC; 							-- Reloj del sistema
+				ram_we   : IN STD_LOGIC;  							-- Habilitación de escritura (STORE)
+				address  : IN STD_LOGIC_VECTOR(7 DOWNTO 0);   -- Dirección de memoria
+				data_in  : IN STD_LOGIC_VECTOR(7 DOWNTO 0);   -- Dato a escribir en RAM
+				data_out : OUT STD_LOGIC_VECTOR(7 DOWNTO 0)   -- Dato leído desde RAM
+        );
+    END COMPONENT;
+
+
+    -- A. ADDRESS PATH (Buses de direccionamiento hacia memorias y saltos)
+    SIGNAL addr_pc_to_rom     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- PC -> ROM.address
+    SIGNAL addr_pc_target     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- CU.pc_target -> PC.data_in (saltos)
+    SIGNAL addr_reg_to_ram    : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros -> RAM.address (0x00)
+
+    -- B. DATA PATH (Flujo de instrucciones, datos, resultados y salidas)
+    SIGNAL data_rom_to_ir     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- ROM -> IR (instrucción de 8 bits)
+    SIGNAL data_ir_to_cu      : STD_LOGIC_VECTOR(7 DOWNTO 0); -- IR -> CU (Control Path)
+    SIGNAL data_sw_to_reg     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- Switches físicos -> MUX BancoRegs
+    SIGNAL data_mux_to_reg    : STD_LOGIC_VECTOR(7 DOWNTO 0); -- MUX (Switches o ALU) -> BancoRegs
+    SIGNAL data_reg_sw_to_cu  : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros (switches) -> CU
+    SIGNAL data_reg_alu_to_cu : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros (ALU inmediato) -> CU
+    SIGNAL data_cu_to_alu     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- CU -> ALU (operandos de entrada)
+    SIGNAL data_alu_res_led   : STD_LOGIC;                    -- Resultado LED desde ALU
+    SIGNAL data_alu_res_vent  : STD_LOGIC;                    -- Resultado Ventilador desde ALU
+    SIGNAL data_alu_out       : STD_LOGIC_VECTOR(7 DOWNTO 0); -- Bus resultado completo de la ALU
+    SIGNAL data_alu_to_ram    : STD_LOGIC_VECTOR(7 DOWNTO 0); -- ALU -> RAM.data_in (Data Path)
+    SIGNAL data_ram_to_cu     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- RAM.data_out -> CU
+    SIGNAL data_cu_out_led    : STD_LOGIC;                    -- Dato final LED hacia flip-flop salida
+    SIGNAL data_cu_out_vent   : STD_LOGIC;                    -- Dato final Vent hacia flip-flop salida
+
+    -- C. CONTROL PATH Y DEMÁS SEÑALES (Reloj, reset, permisos y registros de salida)
+    SIGNAL clk_cpu            : STD_LOGIC;                    -- Reloj dividido (8 Hz)
+    SIGNAL rst_div            : STD_LOGIC;                    -- Reset activo en alto para divisor
+    SIGNAL ctrl_pc_inc        : STD_LOGIC;                    -- Habilita conteo +1 en PC
+    SIGNAL ctrl_pc_load       : STD_LOGIC;                    -- Habilita carga paralela de salto en PC
+    SIGNAL ctrl_ir_load       : STD_LOGIC;                    -- Habilita captura en IR
+    SIGNAL ctrl_reg_we        : STD_LOGIC;                    -- Habilita escritura en BancoRegistros
+    SIGNAL ctrl_reg_src       : STD_LOGIC;                    -- '0'=Switches, '1'=ALU inmediato -> BancoRegs
+    SIGNAL ctrl_alu_sel       : STD_LOGIC_VECTOR(3 DOWNTO 0); -- Selector de operación en ALU
+    SIGNAL ctrl_alu_zero      : STD_LOGIC;                    -- Bandera Zero desde ALU
+    SIGNAL ctrl_ram_we        : STD_LOGIC;                    -- Habilitador de escritura en RAM
+    SIGNAL ctrl_salidas_en    : STD_LOGIC;                    -- Habilitador de flip-flops de salida
+    SIGNAL r_luz              : STD_LOGIC := '0';             -- Registro físico de salida LED
+    SIGNAL r_vent             : STD_LOGIC := '0';             -- Registro físico de salida Ventilador
+
+BEGIN
+    rst_div         <= NOT rst_n;
+    data_sw_to_reg  <= "00000" & sw_vent & sw_luz & sw_modo;
+
+    -- Resultado empaquetado de la ALU: Bit[2]=vent, Bit[1]=led, Bit[0]=Zero
+    data_alu_out    <= "00000" & data_alu_res_vent & data_alu_res_led & ctrl_alu_zero;
+
+    -- Camino 1 de ALU (Inmediato): entra al Banco de Registros si ctrl_reg_src = '1'
+    data_mux_to_reg <= data_alu_out WHEN ctrl_reg_src = '1' ELSE
+                       data_sw_to_reg;
+
+    -- Camino 2 de ALU (Memoria): viaja hacia RAM.data_in por el Data Path
+    data_alu_to_ram <= data_alu_out;
+
+    U_DIV : divisor_frecuencia
+        GENERIC MAP (
+            F_CLK_HZ => F_CLK_HZ,
+            F_CPU_HZ => F_CPU_HZ
+        )
+        PORT MAP (
+            clk_in  => clk,
+            rst     => rst_div,
+            clk_out => clk_cpu
+        );
+
+    U_PC : ProgramCounter
         PORT MAP (
             clk     => clk_cpu,
             rst_n   => rst_n,
             pc_inc  => ctrl_pc_inc,
             pc_load => ctrl_pc_load,
-            data_in => data_reg_b,      -- Dirección de salto (JUMP / JZ)
-            pc_out  => addr_pc_to_rom   -- Address Path hacia ROM
+            data_in => addr_pc_target,     -- Address Path (dirección de salto)
+            pc_out  => addr_pc_to_rom      -- Address Path (dirección actual hacia ROM)
         );
 
     U_ROM : ROM
         PORT MAP (
-            address  => addr_pc_to_rom,
-            data_out => data_rom_to_ir
+            address  => addr_pc_to_rom,    -- Entra desde PC por Address Path
+            data_out => data_rom_to_ir     -- Sale hacia IR por Data Path
         );
 
     U_IR : IR
         PORT MAP (
-            clk      => clk_cpu,
-            rst_n    => rst_n,
-            load_en  => ctrl_ir_load,
-            data_in  => data_rom_to_ir,
-            data_out => data_ir_word
+            clk     => clk_cpu,
+            rst_n   => rst_n,
+            ir_load => ctrl_ir_load,       -- Control Path
+            data_in => data_rom_to_ir,     -- Entra desde ROM por Data Path
+            ir_out  => data_ir_to_cu       -- Sale hacia CU por Data Path
+        );
+
+    U_REGS : BancoRegistros
+        PORT MAP (
+            clk          => clk_cpu,
+            rst_n        => rst_n,
+            reg_we       => ctrl_reg_we,        -- Control Path
+            reg_src      => ctrl_reg_src,       -- Control Path ('0'=SW, '1'=ALU)
+            data_in      => data_mux_to_reg,    -- Data Path (Switches o ALU inmediato)
+            reg_sw_out   => data_reg_sw_to_cu,  -- Data Path
+            reg_alu_out  => data_reg_alu_to_cu, -- Data Path
+            reg_addr_out => addr_reg_to_ram     -- Address Path (dirección 0x00 hacia RAM)
         );
 
     U_CU : ControlUnit
         PORT MAP (
             clk         => clk_cpu,
             rst_n       => rst_n,
-            opcode      => data_ir_word(7 DOWNTO 4),
-            zero_flag   => ctrl_alu_zero,
-            pc_inc      => ctrl_pc_inc,
-            pc_load     => ctrl_pc_load,
-            ir_load     => ctrl_ir_load,
-            reg_we      => ctrl_reg_we,
-            ram_we      => ctrl_ram_we,
-            mux_reg_src => ctrl_mux_reg_src,
-            alu_sel     => ctrl_alu_selec
+            ir_in       => data_ir_to_cu,      -- Data Path
+            reg_sw_in   => data_reg_sw_to_cu,  -- Data Path
+            reg_alu_in  => data_reg_alu_to_cu, -- Data Path
+            ram_data_in => data_ram_to_cu,     -- Data Path
+            pc_inc      => ctrl_pc_inc,        -- Control Path
+            pc_load     => ctrl_pc_load,       -- Control Path
+            pc_target   => addr_pc_target,     -- Address Path
+            ir_load     => ctrl_ir_load,       -- Control Path
+            reg_we      => ctrl_reg_we,        -- Control Path
+            reg_src     => ctrl_reg_src,       -- Control Path
+            cu_dato_alu => data_cu_to_alu,     -- Data Path
+            alu_sel     => ctrl_alu_sel,       -- Control Path
+            ram_we      => ctrl_ram_we,        -- Control Path
+            salidas_en  => ctrl_salidas_en,    -- Control Path
+            cu_out_led  => data_cu_out_led,    -- Data Path
+            cu_out_vent => data_cu_out_vent    -- Data Path
         );
 
-    U_REGS : BancoRegistros
+    U_ALU : ALU
         PORT MAP (
-            clk       => clk_cpu,
-            rst_n     => rst_n,
-            reg_we    => ctrl_reg_we,
-            sel_a     => addr_cp_to_reg_a, -- Address Path hacia Reg_A
-            sel_b     => addr_cp_to_reg_b, -- Address Path hacia Reg_B
-            data_in   => data_wb_bank,
-            reg_a_out => data_reg_a,
-            reg_b_out => data_reg_b
+            dato_in  => data_cu_to_alu,        -- Data Path
+            alu_sel  => ctrl_alu_sel,          -- Control Path
+            res_led  => data_alu_res_led,      -- Data Path
+            res_vent => data_alu_res_vent,     -- Data Path
+            Zero     => ctrl_alu_zero          -- Control Path
         );
-
-    s_ram_we_real <= ctrl_ram_we WHEN addr_to_ram_io /= x"0F" ELSE '0';
 
     U_RAM : RAM
         PORT MAP (
             clk      => clk_cpu,
-            ram_we   => s_ram_we_real,
-            address  => addr_to_ram_io,   -- Address Path hacia RAM
-            data_in  => data_reg_a,
-            data_out => data_ram_out
+            ram_we   => ctrl_ram_we,           -- Control Path
+            address  => addr_reg_to_ram,       -- Address Path (casilla donde guardar)
+            data_in  => data_alu_to_ram,       -- Data Path (resultado desde ALU)
+            data_out => data_ram_to_cu         -- Data Path (lectura hacia CU)
         );
 
-    -- Multiplexor de lectura en 0x0E (Switches físicos vs Memoria RAM)
-    data_io_in <= ("00000" & sw_vent & sw_luz & sw_modo) WHEN addr_to_ram_io = x"0E" ELSE
-                  data_ram_out;
-	
-	PROCESS (clk_cpu, rst_n)
+    PROCESS (clk_cpu, rst_n)
     BEGIN
         IF rst_n = '0' THEN
-            reg_actuadores <= "00";
+            r_luz  <= '0';
+            r_vent <= '0';
         ELSIF rising_edge(clk_cpu) THEN
-            IF ctrl_ram_we = '1' AND addr_to_ram_io = x"0F" THEN
-                reg_actuadores <= data_reg_a(2 DOWNTO 1);
+            IF ctrl_salidas_en = '1' THEN
+                r_luz  <= data_cu_out_led;
+                r_vent <= data_cu_out_vent;
             END IF;
         END IF;
     END PROCESS;
 
-    U_ALU : ALU
-        PORT MAP (
-            A       => data_reg_a,
-            B       => data_reg_b,
-            ALU_Sel => ctrl_alu_selec,
-            Result  => data_alu_res,
-            Zero    => ctrl_alu_zero
-        );
-
-    data_wb_bank <= data_io_in WHEN ctrl_mux_reg_src = '1' ELSE
-                    data_alu_res;
-
-    -- Salidas físicas y depuración
-    out_luz       <= reg_actuadores(0);
-    out_vent      <= reg_actuadores(1);
-    --debug_pc      <= addr_pc_to_rom;
-    --debug_ir      <= data_ir_word;
-    debug_alu_res <= data_alu_res;
-    --debug_zero    <= ctrl_alu_zero;
+    out_luz  <= r_luz;
+    out_vent <= r_vent;
 
 END structural;
-	
