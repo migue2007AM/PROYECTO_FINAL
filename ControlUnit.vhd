@@ -41,14 +41,15 @@ ARCHITECTURE behave OF ControlUnit IS
     TYPE state_type IS (
         S_FETCH,
         S_DECODE,
-		  S_EXECUTE
+		  S_EXECUTE,
+		  S_UPDATE_WAIT
         --S_EXEC_ALU,
         --S_EXEC_LOAD,
         --S_EXEC_STORE,
         --S_EXEC_JUMP,
 		  --S_EXEC_JZ,
         --S_EXEC_NOP
-    );.
+    );
     SIGNAL current_state, next_state : state_type := S_FETCH;
 	 --SIGNAL zero_reg :STD_LOGIC;
 	 
@@ -160,7 +161,7 @@ BEGIN
 						      -- Revisa la bandera Zero que la ALU calculó y guardó en ram_data_in(0):
 								IF ram_data_in(0) = '0' THEN -- Zero = '0' (sw_modo = '1' -> Automático): fuerza salto a Dir 3 (DIR_BLOQUE_AUTO).
 									pc_load <= '1';
-									pc_target <= DIR_BLOQUE_AUTO
+									pc_target <= DIR_BLOQUE_AUTO;
 								END IF;
 								next_state <= S_FETCH; -- Zero = '1' (sw_modo = '0' -> Manual): no hace salto; el PC ya quedó en Dir 1.
 								

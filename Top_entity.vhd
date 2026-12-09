@@ -166,7 +166,7 @@ ARCHITECTURE structural OF Top_entity IS
     SIGNAL ctrl_pc_inc        : STD_LOGIC;                    -- Habilita conteo +1 en PC
     SIGNAL ctrl_pc_load       : STD_LOGIC;                    -- Habilita carga paralela de salto en PC
     SIGNAL ctrl_ir_load       : STD_LOGIC;                    -- Habilita captura en IR
-    SIGNAL ctrl_reg_we        : STD_LOGIC;                    -- Habilita escritura en BancoRegistros
+    SIGNAL ctrl_reg_we_sw     : STD_LOGIC;                    -- Habilita escritura en BancoRegistros
     SIGNAL ctrl_reg_src       : STD_LOGIC;                    -- '0'=Switches, '1'=ALU inmediato -> BancoRegs
     SIGNAL ctrl_alu_sel       : STD_LOGIC_VECTOR(3 DOWNTO 0); -- Selector de operación en ALU
     SIGNAL ctrl_alu_zero      : STD_LOGIC;                    -- Bandera Zero desde ALU
@@ -187,16 +187,16 @@ BEGIN
     --                   data_sw_to_reg;
 
     -- Camino 2 de ALU (Memoria): viaja hacia RAM.data_in por el Data Path
-    data_alu_to_ram <= data_alu_out;
+    data_alu_to_ram <= "00000" & data_alu_res_vent & data_alu_res_led & ctrl_alu_zero;
 
     U_DIV : divisor_frecuencia
         GENERIC MAP (
-            F_CLK_HZ => F_CLK_HZ,
-            F_CPU_HZ => F_CPU_HZ
+            FININ => F_CLK_HZ,
+            FOUT => F_CPU_HZ
         )
         PORT MAP (
             clk_in  => clk,
-            rst     => rst_div,
+            reset   => rst_div,
             clk_out => clk_cpu
         );
 
@@ -229,11 +229,11 @@ BEGIN
         PORT MAP (
             clk          => clk_cpu,
             rst_n        => rst_n,
-            reg_we       => ctrl_reg_we,        -- Control Path
+            reg_we       => ctrl_reg_we_sw,        -- Control Path
 				sel_a        => addr_reg_sel_a,
 				sel_b        => addr_reg_sel_b,
-            reg_src      => ctrl_reg_src,       -- Control Path ('0'=SW, '1'=ALU)
-            data_in      => data_mux_to_reg,    -- Data Path (Switches o ALU inmediato)
+            --reg_src      => ctrl_reg_src,       -- Control Path ('0'=SW, '1'=ALU)
+            data_in      => data_sw_to_reg,    -- Data Path (Switches o ALU inmediato)
             --reg_sw_out   => data_reg_sw_to_cu,  -- Data Path
             --reg_alu_out  => data_reg_alu_to_cu, -- Data Path
             --reg_addr_out => addr_reg_to_ram     -- Address Path (dirección 0x00 hacia RAM)
