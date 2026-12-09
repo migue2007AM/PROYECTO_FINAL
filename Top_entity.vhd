@@ -180,11 +180,11 @@ BEGIN
     data_sw_to_reg  <= "00000" & sw_vent & sw_luz & sw_modo;
 
     -- Resultado empaquetado de la ALU: Bit[2]=vent, Bit[1]=led, Bit[0]=Zero
-    data_alu_out    <= "00000" & data_alu_res_vent & data_alu_res_led & ctrl_alu_zero;
+    --data_alu_out    <= "00000" & data_alu_res_vent & data_alu_res_led & ctrl_alu_zero;
 
     -- Camino 1 de ALU (Inmediato): entra al Banco de Registros si ctrl_reg_src = '1'
-    data_mux_to_reg <= data_alu_out WHEN ctrl_reg_src = '1' ELSE
-                       data_sw_to_reg;
+    --data_mux_to_reg <= data_alu_out WHEN ctrl_reg_src = '1' ELSE
+    --                   data_sw_to_reg;
 
     -- Camino 2 de ALU (Memoria): viaja hacia RAM.data_in por el Data Path
     data_alu_to_ram <= data_alu_out;
@@ -230,11 +230,15 @@ BEGIN
             clk          => clk_cpu,
             rst_n        => rst_n,
             reg_we       => ctrl_reg_we,        -- Control Path
+				sel_a        => addr_reg_sel_a,
+				sel_b        => addr_reg_sel_b,
             reg_src      => ctrl_reg_src,       -- Control Path ('0'=SW, '1'=ALU)
             data_in      => data_mux_to_reg,    -- Data Path (Switches o ALU inmediato)
-            reg_sw_out   => data_reg_sw_to_cu,  -- Data Path
-            reg_alu_out  => data_reg_alu_to_cu, -- Data Path
-            reg_addr_out => addr_reg_to_ram     -- Address Path (dirección 0x00 hacia RAM)
+            --reg_sw_out   => data_reg_sw_to_cu,  -- Data Path
+            --reg_alu_out  => data_reg_alu_to_cu, -- Data Path
+            --reg_addr_out => addr_reg_to_ram     -- Address Path (dirección 0x00 hacia RAM)
+				reg_a_out    => data_reg_to_cu,
+				reg_b_out    => addr_reg_to_ram
         );
 
     U_CU : ControlUnit
@@ -242,15 +246,16 @@ BEGIN
             clk         => clk_cpu,
             rst_n       => rst_n,
             ir_in       => data_ir_to_cu,      -- Data Path
-            reg_sw_in   => data_reg_sw_to_cu,  -- Data Path
-            reg_alu_in  => data_reg_alu_to_cu, -- Data Path
+            reg_sw_in   => data_reg_to_cu,  -- Data Path
+            --reg_alu_in  => data_reg_alu_to_cu, -- Data Path
             ram_data_in => data_ram_to_cu,     -- Data Path
             pc_inc      => ctrl_pc_inc,        -- Control Path
             pc_load     => ctrl_pc_load,       -- Control Path
             pc_target   => addr_pc_target,     -- Address Path
             ir_load     => ctrl_ir_load,       -- Control Path
-            reg_we      => ctrl_reg_we,        -- Control Path
-            reg_src     => ctrl_reg_src,       -- Control Path
+				reg_we_sw   => ctrl_reg_we_sw,
+            --reg_we      => ctrl_reg_we,        -- Control Path
+            --reg_src     => ctrl_reg_src,       -- Control Path
             cu_dato_alu => data_cu_to_alu,     -- Data Path
             alu_sel     => ctrl_alu_sel,       -- Control Path
             ram_we      => ctrl_ram_we,        -- Control Path
