@@ -118,9 +118,9 @@ ARCHITECTURE structural OF Top_entity IS
             dato_in : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Dato/dir desde CU [0]: sw_modo | [1]: sw_luz | [2]: sw_vent | [3]: led_previo | [4]: vent_previo 
 				--B : IN STD_LOGIC_VECTOR(7 DOWNTO 0); -- Operando B (Reg_B)
 				ALU_Sel : IN STD_LOGIC_VECTOR(3 DOWNTO 0); -- Selector de operación
-				res_led : OUT STD_LOGIC;
-				res_vent : OUT STD_LOGIC;
-				Zero : OUT STD_LOGIC
+				res_led : OUT STD_LOGIC; -- Salida del estado del LED despues de las operaciones aritmetologicas
+				res_vent : OUT STD_LOGIC; -- Salida del estado del Ventilador despues de las operaciones aritmetologicas
+				Zero : OUT STD_LOGIC -- Salida para identificar el modo manual y el automatico
 				--Result : OUT STD_LOGIC_VECTOR(7 DOWNTO 0); -- Resultado de 8 bits
 				--Zero : OUT STD_LOGIC -- '1' si Result es 0x00
         );
@@ -148,7 +148,7 @@ ARCHITECTURE structural OF Top_entity IS
     SIGNAL data_rom_to_ir     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- ROM -> IR (instrucción de 8 bits)
     SIGNAL data_ir_to_cu      : STD_LOGIC_VECTOR(7 DOWNTO 0); -- IR -> CU (Control Path)
     SIGNAL data_sw_to_reg     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- Switches físicos -> MUX BancoRegs
-    SIGNAL data_reg_to_cu   : STD_LOGIC_VECTOR(7 DOWNTO 0); -- MUX (Switches o ALU) -> BancoRegs
+    SIGNAL data_reg_to_cu     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- MUX (Switches o ALU) -> BancoRegs
     --SIGNAL data_reg_sw_to_cu  : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros (switches) -> CU
     --SIGNAL data_reg_alu_to_cu : STD_LOGIC_VECTOR(7 DOWNTO 0); -- BancoRegistros (ALU inmediato) -> CU
     SIGNAL data_cu_to_alu     : STD_LOGIC_VECTOR(7 DOWNTO 0); -- CU -> ALU (operandos de entrada)
@@ -177,7 +177,7 @@ ARCHITECTURE structural OF Top_entity IS
 
 BEGIN
     rst_div         <= NOT rst_n;
-    data_sw_to_reg  <= "00000" & sw_vent & sw_luz & sw_modo;
+    data_sw_to_reg  <= "00000" & sw_vent & sw_luz & sw_modo;  -- 
 
     -- Resultado empaquetado de la ALU: Bit[2]=vent, Bit[1]=led, Bit[0]=Zero
     --data_alu_out    <= "00000" & data_alu_res_vent & data_alu_res_led & ctrl_alu_zero;
@@ -191,21 +191,21 @@ BEGIN
 
     U_DIV : divisor_frecuencia
         GENERIC MAP (
-            FININ => F_CLK_HZ,
-            FOUT => F_CPU_HZ
+            FININ => F_CLK_HZ, -- CLK de la FPGA
+            FOUT => F_CPU_HZ   
         )
         PORT MAP (
-            clk_in  => clk,
-            reset   => rst_div,
-            clk_out => clk_cpu
+            clk_in  => clk, -- Reloj de la FPGA
+            reset   => rst_div, -- Reset
+            clk_out => clk_cpu -- Salida del divisor
         );
 
     U_PC : ProgramCounter
         PORT MAP (
-            clk     => clk_cpu,
-            rst_n   => rst_n,
-            pc_inc  => ctrl_pc_inc,
-            pc_load => ctrl_pc_load,
+            clk     => clk_cpu,            -- Clk del divisor
+            rst_n   => rst_n,              -- Reset
+            pc_inc  => ctrl_pc_inc,        -- Incremento 
+            pc_load => ctrl_pc_load,       -- Control Path: habilita carga paralela de salto en el PC
             data_in => addr_pc_target,     -- Address Path (dirección de salto)
             pc_out  => addr_pc_to_rom      -- Address Path (dirección actual hacia ROM)
         );
@@ -218,8 +218,8 @@ BEGIN
 
     U_IR : IR
         PORT MAP (
-            clk     => clk_cpu,
-            rst_n   => rst_n,
+            clk     => clk_cpu,            -- Clk de la salida del divisor
+            rst_n   => rst_n,              -- Reset
             ir_load => ctrl_ir_load,       -- Control Path
             data_in => data_rom_to_ir,     -- Entra desde ROM por Data Path
             ir_out  => data_ir_to_cu       -- Sale hacia CU por Data Path
@@ -227,33 +227,33 @@ BEGIN
 
     U_REGS : BancoRegistros
         PORT MAP (
-            clk          => clk_cpu,
-            rst_n        => rst_n,
-            reg_we       => ctrl_reg_we_sw,        -- Control Path
-				sel_a        => addr_reg_sel_a,
+            clk          => clk_cpu,              -- clk de la salida del divisor
+            rst_n        => rst_n,                -- reset del sistema
+            reg_we       => ctrl_reg_we_sw,       -- Control Path
+				sel_a        => addr_reg_sel_a,       -- 
 				sel_b        => addr_reg_sel_b,
             --reg_src      => ctrl_reg_src,       -- Control Path ('0'=SW, '1'=ALU)
             data_in      => data_sw_to_reg,    -- Data Path (Switches o ALU inmediato)
             --reg_sw_out   => data_reg_sw_to_cu,  -- Data Path
             --reg_alu_out  => data_reg_alu_to_cu, -- Data Path
             --reg_addr_out => addr_reg_to_ram     -- Address Path (dirección 0x00 hacia RAM)
-				reg_a_out    => data_reg_to_cu,
+				reg_a_out    => data_reg_to_cu,       -- 
 				reg_b_out    => addr_reg_to_ram
         );
 
     U_CU : ControlUnit
         PORT MAP (
-            clk         => clk_cpu,
-            rst_n       => rst_n,
+            clk         => clk_cpu,            -- reloj de salida del divisor
+            rst_n       => rst_n,              -- reset
             ir_in       => data_ir_to_cu,      -- Data Path
-            reg_sw_in   => data_reg_to_cu,  -- Data Path
+            reg_sw_in   => data_reg_to_cu,     -- Data Path
             --reg_alu_in  => data_reg_alu_to_cu, -- Data Path
             ram_data_in => data_ram_to_cu,     -- Data Path
             pc_inc      => ctrl_pc_inc,        -- Control Path
             pc_load     => ctrl_pc_load,       -- Control Path
             pc_target   => addr_pc_target,     -- Address Path
             ir_load     => ctrl_ir_load,       -- Control Path
-				reg_we_sw   => ctrl_reg_we_sw,
+				reg_we_sw   => ctrl_reg_we_sw,     -- Contorl Path
             --reg_we      => ctrl_reg_we,        -- Control Path
             --reg_src     => ctrl_reg_src,       -- Control Path
             cu_dato_alu => data_cu_to_alu,     -- Data Path
@@ -275,13 +275,15 @@ BEGIN
 
     U_RAM : RAM
         PORT MAP (
-            clk      => clk_cpu,
+            clk      => clk_cpu,               -- Reloj del divisor de frecuencia
             ram_we   => ctrl_ram_we,           -- Control Path
             address  => addr_reg_to_ram,       -- Address Path (casilla donde guardar)
             data_in  => data_alu_to_ram,       -- Data Path (resultado desde ALU)
             data_out => data_ram_to_cu         -- Data Path (lectura hacia CU)
         );
 
+		  
+	 -- Registro de salida física: retiene el estado estable hacia los pines externos
     PROCESS (clk_cpu, rst_n)
     BEGIN
         IF rst_n = '0' THEN
@@ -295,7 +297,7 @@ BEGIN
         END IF;
     END PROCESS;
 
-    out_luz  <= r_luz;
-    out_vent <= r_vent;
+    out_luz  <= r_luz;  -- El resultado que tenga el LED de la ALU vaya directamente a las salidas fisicas
+    out_vent <= r_vent; -- El resultado que tenga el Ventilador de la ALU vaya directamente a las salidas fisicas
 
 END structural;

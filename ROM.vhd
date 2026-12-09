@@ -37,7 +37,14 @@ ARCHITECTURE behave OF ROM IS
 		  7  => "11011110", -- Ctrl = '11' | ALU = "0111" (Ambos encendidos), ('10' 3s)
 		  8  => "11010001", -- Ctrl = '11' | ALU = "0100" (LED se apaga y queda el Ventilador encendido), ('01' 2s)
 		  9  => "11100001", -- Ctrl = '11' | ALU = "1000" (Todo apagado), ('01' 2s)
-		  10 => "00000000",
+		  10 => "11011000", -- Ctrl = '11' | ALU = "0110" (Apaga Ventilador), ('00' 1s)
+		  11 => "11001101", -- Ctrl = '11' | ALU = "0011" (Enciende LEDs), ('01' 2s)
+		  12 => "11010000", -- Ctrl = '11' | ALU = "0100" (Apaga LEDs), ('00' 1s)
+		  13 => "11010001", -- Ctrl = '11' | ALU = "0100" (LED se apaga y queda el Ventilador encendido), ('01' 2s)
+		  14 => "11011110", -- Ctrl = '11' | ALU = "0111" (Ambos encendidos), ('10' 3s)
+		  
+		  
+		  15 => "00000000",
 		  --11 => "10000000",
 		  
 		  --12 => "01100011",
