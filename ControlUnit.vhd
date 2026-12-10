@@ -15,11 +15,7 @@ ENTITY ControlUnit IS
         rst_n 		  : IN STD_LOGIC;                     -- Reset asíncrono (activo bajo)
 		  ir_in 		  : IN STD_LOGIC_VECTOR(7 downto 0);  -- Instruccion desde IR
 		  sw_in       : IN STD_LOGIC_VECTOR(2 downto 0);
-		  --reg_a_in    : IN STD_LOGIC_VECTOR(7 downto 0);
-		  --reg_sw_in   : IN STD_LOGIC_VECTOR(7 downto 0);  -- Switches desde BancoRegistros
 		  ram_data_in : IN STD_LOGIC_VECTOR(7 downto 0);  -- Resultado desde la RAM
-        --opcode : IN STD_LOGIC_VECTOR(3 DOWNTO 0); -- Bits [7:4] del IR
-		  --zero_flag : IN STD_LOGIC;
 		  -- Control hacia PC
         pc_inc      : OUT STD_LOGIC;                    -- '1' = Incrementar PC (avanza instruccion)
         pc_load     : OUT STD_LOGIC;                    -- '1' = Cargar salto en PC
@@ -38,7 +34,6 @@ ENTITY ControlUnit IS
 		  salidas_en  : OUT STD_LOGIC;                    -- '1' : Actualiz la salida (LED/Vent)
 		  cu_out_led  : OUT STD_LOGIC;                    -- Valor del LED tomado desde la RAM
 		  cu_out_vent : OUT STD_LOGIC                     -- Valor del Ventilador tomado desde la RAM
-        --mux_reg_src : OUT STD_LOGIC; -- '0': ALU_Result, '1': RAM_Out
     );
 END ControlUnit;
 
@@ -49,15 +44,8 @@ ARCHITECTURE behave OF ControlUnit IS
         S_DECODE,
 		  S_EXECUTE,
 		  S_UPDATE_WAIT
-        --S_EXEC_ALU,
-        --S_EXEC_LOAD,
-        --S_EXEC_STORE,
-        --S_EXEC_JUMP,
-		  --S_EXEC_JZ,
-        --S_EXEC_NOP
     );
     SIGNAL current_state, next_state : state_type := S_FETCH;
-	 --SIGNAL zero_reg :STD_LOGIC := '0';
 	 
 	 SIGNAL wait_cnt    : INTEGER RANGE 0 TO 40 := 0; -- Cuenta cuantos ciclos lleva esperando en el paso actual
 	 SIGNAL wait_target : INTEGER RANGE 0 TO 40 := 0; -- Ciclos esperados que deberia tardarse segun los bits [1:0] de ROM
@@ -122,9 +110,7 @@ BEGIN
 		  reg_sel_b <= "01";
         ram_we <= '0';
 		  ram_addr <= "0000" & STD_LOGIC_VECTOR(log_addr);
-        --mux_reg_src <= '0';
 		  salidas_en <= '0';
-        --alu_sel <= "000";
         next_state <= current_state;
 
 
@@ -140,20 +126,6 @@ BEGIN
             -- 2. Decodificación (No se dan ordenes ya que aqui se le da un ciclo completo para que 'alu_sel' y 'cu_dato_alu' atraviesen la ALU y todo el proceso siguiente
             WHEN S_DECODE =>
 					 next_state <= S_EXECUTE;
-                --CASE opcode IS
-                    --WHEN "0001" | "0010" | "0011" | "0100" | "0101" =>
-                    --    next_state <= S_EXEC_ALU;
-                    --WHEN "0110" =>
-                    --    next_state <= S_EXEC_LOAD;
-                    --WHEN "0111" =>
-                    --    next_state <= S_EXEC_STORE;
-                    --WHEN "1000" =>
-                    --    next_state <= S_EXEC_JUMP;
-						  --WHEN "1001" =>
-						  --	next_state <= S_EXEC_JZ;
-                    --WHEN OTHERS =>
-                    --    next_state <= S_EXEC_NOP;
-                --END CASE;
 					 
 				-- 3. Escritura en la RAM
 				WHEN S_EXECUTE =>
@@ -218,49 +190,6 @@ BEGIN
 								pc_target  <= x"00";   -- Devuelve a PC a contar desde el inicio (0) de la ROM para reevaluar el modo del sistema
 								next_state <= S_FETCH; -- Inicio de un nuevo ciclo
 					 END CASE;
-					 
-                -- 3A. Ejecución de operación aritmético-lógica
-            --WHEN S_EXEC_ALU =>
-                --reg_we <= '1';
-                --mux_reg_src <= '0';
-                --CASE opcode IS
-                    --WHEN "0001" => alu_sel <= "000"; -- ADD
-                    --WHEN "0010" => alu_sel <= "001"; -- SUB
-                    --WHEN "0011" => alu_sel <= "010"; -- AND
-                    --WHEN "0100" => alu_sel <= "011"; -- OR
-                    --WHEN "0101" => alu_sel <= "110"; -- INC
-                    --WHEN OTHERS => alu_sel <= "000";
-                --END CASE;
-                --next_state <= S_FETCH;
-
-
-                -- 3B. Ejecución de lectura desde memoria de datos (LOAD Ra, [Rb])
-            --WHEN S_EXEC_LOAD =>
-                --mux_reg_src <= '1';
-                --reg_we <= '1';
-                --next_state <= S_FETCH;
-
-
-                -- 3C. Ejecución de escritura en memoria de datos (STORE Ra, [Rb])
-            --WHEN S_EXEC_STORE =>
-                --ram_we <= '1';
-                --next_state <= S_FETCH;
-
-
-                -- 3D. Ejecución de salto incondicional (JUMP [Rb])
-            --WHEN S_EXEC_JUMP =>
-                --pc_load <= '1';
-                --next_state <= S_FETCH;
-
-				--WHEN S_EXEC_JZ =>
-					 --IF zero_reg = '1' THEN
-						 --pc_load <= '1';
-					 --END IF;
-					 --next_state <= S_FETCH;
-
-                -- 3E. Sin operación (NOP)
-            --WHEN S_EXEC_NOP =>
-                --next_state <= S_FETCH;
         END CASE;
     END PROCESS;
 END behave;

@@ -50,7 +50,6 @@ ARCHITECTURE behavior OF Top_entity_tb IS
 BEGIN
 
     -- Instanciacion del DUT escalando el divisor de frecuencia para simulacion agil
-    -- Instancia del modulo bajo prueba (DUT).
     DUT : Top_entity
         -- Configuracion de genericos para la simulacion.
         GENERIC MAP (
@@ -69,7 +68,6 @@ BEGIN
         );
 
     -- Generador de reloj principal
-    -- Generacion del reloj de simulacion.
     clk_process : PROCESS
     BEGIN
         clk_tb <= '0';  -- Asignacion de nivel bajo al reloj.
@@ -79,7 +77,6 @@ BEGIN
     END PROCESS;
 
     -- Proceso principal de estÃ­mulos y verificaciÃ³n automÃ¡tica (Asserts)
-    -- Aplicacion de estimulos y verificacion de resultados.
     stim_proc : PROCESS
     BEGIN
         REPORT "=== INICIO DE LA SIMULACION DEL MICROCONTROLADOR RISC 8-BITS ===" SEVERITY NOTE;  -- Mensaje de inicio de simulacion.
@@ -97,7 +94,7 @@ BEGIN
         rst_n_tb <= '1';  -- Liberacion del reset.
         REPORT "[TEST 1] Reset liberado. Verificando salidas en 0..." SEVERITY NOTE;  -- Mensaje de verificacion tras el reset.
         -- Comprobacion de salidas en cero despues del reset.
-        ASSERT (out_luz_tb = '0' AND out_vent_tb = '0')
+        ASSERT (out_luz_tb = '0' AND out_vent_tb = '0')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR: Las salidas no iniciaron en 0 despues del reset." SEVERITY ERROR;  -- Reporte de error si la condicion no se cumple.
 
         -- --------------------------------------------------------------------
@@ -109,23 +106,23 @@ BEGIN
         sw_vent_tb <= '0';  -- Desactivacion del switch de ventilador.
         WAIT FOR 12 * CPU_CLK_PERIOD;  -- Espera para procesar la entrada manual.
 
-        ASSERT (out_luz_tb = '1' AND out_vent_tb = '0')
+        ASSERT (out_luz_tb = '1' AND out_vent_tb = '0')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Manual 1: Se esperaba Luz=1, Vent=0." SEVERITY ERROR;  -- Reporte de error de la prueba manual 1.
 
         REPORT "[TEST 3] Probando Modo Manual: Encender Ventilador y Apagar Luz (sw_luz=0, sw_vent=1)..." SEVERITY NOTE;  -- Mensaje de prueba manual: ventilador encendido.
         sw_luz_tb  <= '0';  -- Inicializacion del switch de luz en apagado.
-        sw_vent_tb <= '1';
+        sw_vent_tb <= '1';  -- Activacion del switch de ventilador.
         WAIT FOR 12 * CPU_CLK_PERIOD;  -- Espera para procesar la entrada manual.
 
-        ASSERT (out_luz_tb = '0' AND out_vent_tb = '1')
+        ASSERT (out_luz_tb = '0' AND out_vent_tb = '1')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Manual 2: Se esperaba Luz=0, Vent=1." SEVERITY ERROR;  -- Reporte de error de la prueba manual 2.
 
         REPORT "[TEST 4] Probando Modo Manual: Encender Ambos (sw_luz=1, sw_vent=1)..." SEVERITY NOTE;  -- Mensaje de prueba manual: luz y ventilador encendidos.
         sw_luz_tb  <= '1';  -- Activacion del switch de luz.
-        sw_vent_tb <= '1';
+        sw_vent_tb <= '1';  -- Activacion del switch de ventilador.
         WAIT FOR 12 * CPU_CLK_PERIOD;  -- Espera para procesar la entrada manual.
 
-        ASSERT (out_luz_tb = '1' AND out_vent_tb = '1')
+        ASSERT (out_luz_tb = '1' AND out_vent_tb = '1')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Manual 3: Se esperaba Luz=1, Vent=1." SEVERITY ERROR;  -- Reporte de error de la prueba manual 3.
 
         -- Apagamos ambos en manual antes de pasar a automÃ¡tico para limpiar el estado previo
@@ -135,7 +132,7 @@ BEGIN
         WAIT FOR 12 * CPU_CLK_PERIOD;  -- Espera para procesar la entrada manual.
 
         -- Comprobacion de salidas en cero despues del reset.
-        ASSERT (out_luz_tb = '0' AND out_vent_tb = '0')
+        ASSERT (out_luz_tb = '0' AND out_vent_tb = '0')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Manual 4: Se esperaba Luz=0, Vent=0." SEVERITY ERROR;  -- Reporte de error de la prueba manual 4.
 
         -- --------------------------------------------------------------------
@@ -151,39 +148,39 @@ BEGIN
         -- Dir 0 (Check modo -> Salta a Dir 3): 4 ciclos CPU
         -- Dir 3 (Enciende LEDs, dura 16 ciclos CPU totales)
         WAIT FOR 10 * CPU_CLK_PERIOD;  -- Espera para alcanzar el estado esperado en modo automatico.
-        ASSERT (out_luz_tb = '1' AND out_vent_tb = '0')
+        ASSERT (out_luz_tb = '1' AND out_vent_tb = '0')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Auto (Dir 3): Se esperaba Luz=1, Vent=0." SEVERITY ERROR;  -- Reporte de error para la direccion 3.
         REPORT "   -> Dir 3 OK: LED encendido, Ventilador apagado." SEVERITY NOTE;  -- Confirmacion de resultado correcto en direccion 3.
 
         -- Dir 4 (Apaga LEDs, dura 8 ciclos totales)
         WAIT FOR 15 * CPU_CLK_PERIOD;  -- Espera para avanzar a la siguiente instruccion automatica.
         -- Comprobacion de salidas en cero despues del reset.
-        ASSERT (out_luz_tb = '0' AND out_vent_tb = '0')
+        ASSERT (out_luz_tb = '0' AND out_vent_tb = '0')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Auto (Dir 4): Se esperaba Luz=0, Vent=0." SEVERITY ERROR;  -- Reporte de error para la direccion 4.
         REPORT "   -> Dir 4 OK: LED apagado." SEVERITY NOTE;  -- Confirmacion de resultado correcto en direccion 4.
 
         -- Dir 5 (Enciende Ventilador, dura 16 ciclos totales)
         WAIT FOR 8 * CPU_CLK_PERIOD;  -- Espera para avanzar a la siguiente instruccion automatica.
-        ASSERT (out_luz_tb = '0' AND out_vent_tb = '1')
+        ASSERT (out_luz_tb = '0' AND out_vent_tb = '1')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Auto (Dir 5): Se esperaba Luz=0, Vent=1." SEVERITY ERROR;  -- Reporte de error para la direccion 5.
         REPORT "   -> Dir 5 OK: Ventilador encendido." SEVERITY NOTE;  -- Confirmacion de resultado correcto en direccion 5.
 
         -- Dir 6 (Apaga Ventilador, dura 8 ciclos totales)
         WAIT FOR 16 * CPU_CLK_PERIOD;  -- Espera para avanzar a la siguiente instruccion automatica.
         -- Comprobacion de salidas en cero despues del reset.
-        ASSERT (out_luz_tb = '0' AND out_vent_tb = '0')
+        ASSERT (out_luz_tb = '0' AND out_vent_tb = '0')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Auto (Dir 6): Se esperaba Luz=0, Vent=0." SEVERITY ERROR;  -- Reporte de error para la direccion 6.
         REPORT "   -> Dir 6 OK: Ventilador apagado." SEVERITY NOTE;  -- Confirmacion de resultado correcto en direccion 6.
 
         -- Dir 7 (Ambos encendidos, dura 24 ciclos totales)
         WAIT FOR 8 * CPU_CLK_PERIOD;  -- Espera para avanzar a la siguiente instruccion automatica.
-        ASSERT (out_luz_tb = '1' AND out_vent_tb = '1')
+        ASSERT (out_luz_tb = '1' AND out_vent_tb = '1')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Auto (Dir 7): Se esperaba Luz=1, Vent=1." SEVERITY ERROR;  -- Reporte de error para la direccion 7.
         REPORT "   -> Dir 7 OK: Ambos encendidos." SEVERITY NOTE;  -- Confirmacion de resultado correcto en direccion 7.
 
         -- Dir 8 (LED apaga, Vent queda encendido, dura 16 ciclos)
         WAIT FOR 24 * CPU_CLK_PERIOD;  -- Espera para avanzar a la siguiente instruccion automatica.
-        ASSERT (out_luz_tb = '0' AND out_vent_tb = '1')
+        ASSERT (out_luz_tb = '0' AND out_vent_tb = '1')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Modo Auto (Dir 8): Se esperaba Luz=0, Vent=1 (memoria de estado)." SEVERITY ERROR;  -- Reporte de error para la direccion 8.
         REPORT "   -> Dir 8 OK: LED apagado y Ventilador mantuvo su estado encendido!" SEVERITY NOTE;  -- Confirmacion de resultado correcto en direccion 8.
 
@@ -199,7 +196,7 @@ BEGIN
         sw_vent_tb <= '0';  -- Desactivacion del switch de ventilador.
         WAIT FOR 14 * CPU_CLK_PERIOD;  -- Espera para verificar la respuesta en modo manual.
 
-        ASSERT (out_luz_tb = '1' AND out_vent_tb = '0')
+        ASSERT (out_luz_tb = '1' AND out_vent_tb = '0')  -- Comprobacion del valor esperado en las salidas.
             REPORT "ERROR Retorno a Manual: El sistema no respondio al switch manual." SEVERITY ERROR;  -- Reporte de error por falta de respuesta en modo manual.
 
         REPORT "=== TODAS LAS PRUEBAS PASARON EXITOSAMENTE. EL DISENO FUNCIONA! ===" SEVERITY NOTE;  -- Mensaje final de simulacion exitosa.
