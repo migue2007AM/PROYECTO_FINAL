@@ -35,7 +35,7 @@ BEGIN
     BEGIN
 	 
 		res_led <= reg_a_in(1);
-		res_vent <= reg_b_in(2);
+		res_vent <= reg_a_in(2);
 		Zero <= '0';
         CASE ALU_Sel IS
             WHEN "0001" => -- Identifica si es Modo MANUAL o AUTOMATICO

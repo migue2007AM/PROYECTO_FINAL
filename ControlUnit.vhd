@@ -66,10 +66,8 @@ ARCHITECTURE behave OF ControlUnit IS
 	 CONSTANT DIR_BLOQUE_AUTO : STD_LOGIC_VECTOR(7 downto 0) := x"03"; -- Direccion de la ROM donde comienza el bloque de modo Automatico
 BEGIN
 	 -- Arma el bus de 8 bits que entra a la ALU:
-    --   Bits [7:5] = "000" (relleno en cero)
-    --   Bit  [4]   = ram_data_in(2) -> estado previo del ventilador guardado en RAM
-    --   Bit  [3]   = ram_data_in(1) -> estado previo del LED guardado en RAM
-    --   Bits [2:0] = reg_sw_in(2:0) -> switches físicos (sw_vent, sw_luz, sw_modo)
+    --   Bits [7:3] = "00000" (relleno en cero)
+    --   Bits [2:0] = sw_in
 	 cu_dato_alu <= "00000" & sw_in;
 	 
 	 alu_sel     <= ir_in(5 downto 2); -- Fragmento de bits que vienen desde ROM -> IR -> CU que contienen la instruccion de la ALU
@@ -87,7 +85,7 @@ BEGIN
     -- Registro de estado síncrono
     PROCESS (clk, rst_n)
     BEGIN
-		  -- Al activar reset vuelve al estado iniciar y el contador wait_cnt vuelve a cero
+		  -- Al activar reset vuelve al estado iniciar, el contador wait_cnt vuelve a cero y el conteo de direcciones de RAM 'log_addr' tambien vuelve al inicial
         IF rst_n = '0' THEN
             current_state <= S_FETCH;
 				wait_cnt <= 0;
@@ -102,7 +100,7 @@ BEGIN
 						wait_cnt <= wait_cnt + 1;
 					ELSE
 						wait_cnt <= 0; -- reinicia el conteo cuando llega al limite 'wait_target'
-						log_addr <= log_addr + 1;
+						log_addr <= log_addr + 1; -- Avanza en 1 entre las direcciones de la RAM
 					END IF;
 				ELSE
 					wait_cnt <= 0; -- Sino esta en S_UPDATE_WAIT o modo (Manual/Check/Retorno) mantiene el contador en 0
@@ -162,9 +160,9 @@ BEGIN
 					 CASE ir_in(7 downto 6) IS
                     WHEN "01" =>
                         -- Verificación de modo -> dato inmediato (Zero) va SOLO al BancoRegistros R0, sin tocar RAM
-                        reg_we     <= '1';
+                        reg_we     <= '0';
                         --reg_sel_a  <= "00";
-                        ram_we     <= '0';
+                        ram_we     <= '1';
                         next_state <= S_UPDATE_WAIT;
 
                     WHEN "10" | "11" =>
