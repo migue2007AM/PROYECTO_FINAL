@@ -5,6 +5,8 @@
 -- ============================================================================
 LIBRARY ieee;
 USE ieee.std_logic_1164.ALL;
+--USE IEEE.STD_LOGIC_UNSIGNED.ALL;
+USE IEEE.NUMERIC_STD.ALL;
 
 
 ENTITY ControlUnit IS
@@ -12,7 +14,9 @@ ENTITY ControlUnit IS
         clk 		  : IN STD_LOGIC;                     -- Reloj del sistema
         rst_n 		  : IN STD_LOGIC;                     -- Reset asíncrono (activo bajo)
 		  ir_in 		  : IN STD_LOGIC_VECTOR(7 downto 0);  -- Instruccion desde IR
-		  reg_sw_in   : IN STD_LOGIC_VECTOR(7 downto 0);  -- Switches desde BancoRegistros
+		  sw_in       : IN STD_LOGIC_VECTOR(2 downto 0);
+		  --reg_a_in    : IN STD_LOGIC_VECTOR(7 downto 0);
+		  --reg_sw_in   : IN STD_LOGIC_VECTOR(7 downto 0);  -- Switches desde BancoRegistros
 		  ram_data_in : IN STD_LOGIC_VECTOR(7 downto 0);  -- Resultado desde la RAM
         --opcode : IN STD_LOGIC_VECTOR(3 DOWNTO 0); -- Bits [7:4] del IR
 		  --zero_flag : IN STD_LOGIC;
@@ -22,13 +26,15 @@ ENTITY ControlUnit IS
 		  pc_target   : OUT STD_LOGIC_VECTOR(7 downto 0); -- Direccion donde debe saltar el conteo de PC
 		  -- Control hacia IR y BancoRegistros
         ir_load     : OUT STD_LOGIC;                    -- Capturar instrucción en IR desde ROM
-        reg_we_sw   : OUT STD_LOGIC;                    -- Escribir o muestrea los switches fisicos en Banco de Registros
+        reg_we      : OUT STD_LOGIC;                    -- Escribir o muestrea los switches fisicos en Banco de Registros
+		  reg_sel_a   : OUT STD_LOGIC_VECTOR(1 downto 0);
+		  reg_sel_b   : OUT STD_LOGIC_VECTOR(1 downto 0);
 		  -- Bus Dato/Dir hacia la ALU
 		  cu_dato_alu : OUT STD_LOGIC_VECTOR(7 downto 0); -- Aqui se guarda y se le hace el envio a la ALU de los datos previos del anterior proceso, esto suministrado por la RAM
 		  alu_sel     : OUT STD_LOGIC_VECTOR(3 downto 0); -- Codigo de 4 bits que elige la operacion de la ALU
 		  -- Control hacia RAM y salidas
         ram_we      : OUT STD_LOGIC;                    -- Habilitador de escritura en RAM
-		  --ram_addr    : OUT STD_LOGIC_VECTOR(7 downto 0);
+		  ram_addr    : OUT STD_LOGIC_VECTOR(7 downto 0);
 		  salidas_en  : OUT STD_LOGIC;                    -- '1' : Actualiz la salida (LED/Vent)
 		  cu_out_led  : OUT STD_LOGIC;                    -- Valor del LED tomado desde la RAM
 		  cu_out_vent : OUT STD_LOGIC                     -- Valor del Ventilador tomado desde la RAM
@@ -51,10 +57,11 @@ ARCHITECTURE behave OF ControlUnit IS
         --S_EXEC_NOP
     );
     SIGNAL current_state, next_state : state_type := S_FETCH;
-	 --SIGNAL zero_reg :STD_LOGIC;
+	 --SIGNAL zero_reg :STD_LOGIC := '0';
 	 
 	 SIGNAL wait_cnt    : INTEGER RANGE 0 TO 40 := 0; -- Cuenta cuantos ciclos lleva esperando en el paso actual
 	 SIGNAL wait_target : INTEGER RANGE 0 TO 40 := 0; -- Ciclos esperados que deberia tardarse segun los bits [1:0] de ROM
+	 SIGNAL log_addr    : UNSIGNED(3 downto 0)  := (OTHERS => '0');
 	 
 	 CONSTANT DIR_BLOQUE_AUTO : STD_LOGIC_VECTOR(7 downto 0) := x"03"; -- Direccion de la ROM donde comienza el bloque de modo Automatico
 BEGIN
@@ -63,7 +70,7 @@ BEGIN
     --   Bit  [4]   = ram_data_in(2) -> estado previo del ventilador guardado en RAM
     --   Bit  [3]   = ram_data_in(1) -> estado previo del LED guardado en RAM
     --   Bits [2:0] = reg_sw_in(2:0) -> switches físicos (sw_vent, sw_luz, sw_modo)
-	 cu_dato_alu <= "000" & ram_data_in(2) & ram_data_in(1) & reg_sw_in(2 downto 0);
+	 cu_dato_alu <= "00000" & sw_in;
 	 
 	 alu_sel     <= ir_in(5 downto 2); -- Fragmento de bits que vienen desde ROM -> IR -> CU que contienen la instruccion de la ALU
 	 cu_out_led  <= ram_data_in(1); -- Estado actual del LED
@@ -84,6 +91,7 @@ BEGIN
         IF rst_n = '0' THEN
             current_state <= S_FETCH;
 				wait_cnt <= 0;
+				log_addr <= (OTHERS => '0');
         ELSIF rising_edge(clk) THEN
             current_state <= next_state;
 				
@@ -94,6 +102,7 @@ BEGIN
 						wait_cnt <= wait_cnt + 1;
 					ELSE
 						wait_cnt <= 0; -- reinicia el conteo cuando llega al limite 'wait_target'
+						log_addr <= log_addr + 1;
 					END IF;
 				ELSE
 					wait_cnt <= 0; -- Sino esta en S_UPDATE_WAIT o modo (Manual/Check/Retorno) mantiene el contador en 0
@@ -110,8 +119,11 @@ BEGIN
         pc_load <= '0';
 		  pc_target <= x"00";
         ir_load <= '0';
-        reg_we_sw <= '0';
+        reg_we <= '0';
+		  reg_sel_a <= "00";
+		  reg_sel_b <= "01";
         ram_we <= '0';
+		  ram_addr <= "0000" & STD_LOGIC_VECTOR(log_addr);
         --mux_reg_src <= '0';
 		  salidas_en <= '0';
         --alu_sel <= "000";
@@ -123,7 +135,7 @@ BEGIN
             WHEN S_FETCH =>
                 ir_load    <= '1';      -- Habilita al IR para que guarde lo que le envie la ROM
                 pc_inc     <= '1';      -- Ordena a PC sumar 1 para apuntar a la siguiente direccion de la ROM
-					 reg_we_sw  <= '1';      -- Habilita al BancoRegistros para que capture los switches fisicos
+					 --reg_we_sw  <= '1';      -- Habilita al BancoRegistros para que capture los switches fisicos
                 next_state <= S_DECODE;
 
 
@@ -147,8 +159,26 @@ BEGIN
 					 
 				-- 3. Escritura en la RAM
 				WHEN S_EXECUTE =>
-					 ram_we     <= '1';           -- Habilita la escritura en la RAM
-					 next_state <= S_UPDATE_WAIT;
+					 CASE ir_in(7 downto 6) IS
+                    WHEN "01" =>
+                        -- Verificación de modo -> dato inmediato (Zero) va SOLO al BancoRegistros R0, sin tocar RAM
+                        reg_we     <= '1';
+                        --reg_sel_a  <= "00";
+                        ram_we     <= '0';
+                        next_state <= S_UPDATE_WAIT;
+
+                    WHEN "10" | "11" =>
+                        -- Guarda en R0 (para reutilizar estado previo en siguientes operaciones de ALU)
+                        -- y guarda el estado final consolidado en RAM[log_addr]
+                        reg_we     <= '1';
+                        reg_sel_a  <= "00";
+                        ram_we     <= '1';
+                        next_state <= S_UPDATE_WAIT;
+
+                    WHEN OTHERS =>
+                        -- Instrucción de retorno ("00") no escribe ni en registros ni en RAM
+                        next_state <= S_UPDATE_WAIT;
+                END CASE;
 
 				-- 4. Estado para la toma de decisiones, salidas y tiempo a cada proceso
 				WHEN S_UPDATE_WAIT =>
